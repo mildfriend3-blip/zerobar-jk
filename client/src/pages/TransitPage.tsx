@@ -198,22 +198,37 @@ export function TransitPage({
   }
 
   function handleSelectOrigin(newOriginId: string) {
-    if (newOriginId === selectedDestination) {
-      const conflictLoc = JAMMU_LOCATIONS.find((l) => l.id === newOriginId);
-      const conflictName = conflictLoc
-        ? language === 'en'
-          ? conflictLoc.short_en
-          : conflictLoc.short_hi
-        : newOriginId;
-      setSameLocationMessage(
-        language === 'en'
-          ? `Origin and destination cannot be the same (${conflictName}). Choose a different stop or use Swap.`
-          : `प्रस्थान और गंतव्य एक ही (${conflictName}) नहीं हो सकते। कृपया दूसरी जगह चुनें या Swap दबाएं।`
-      );
+    if (newOriginId === selectedOrigin) {
+      setSameLocationMessage(null);
       return;
     }
-    setSameLocationMessage(null);
-    setSelectedOrigin(newOriginId);
+    const conflictLoc = JAMMU_LOCATIONS.find((l) => l.id === newOriginId);
+    const conflictName = conflictLoc
+      ? language === 'en'
+        ? conflictLoc.short_en
+        : conflictLoc.short_hi
+      : newOriginId;
+
+    if (newOriginId === selectedDestination) {
+      const fallbackDest = selectedOrigin;
+      const fallbackLoc = JAMMU_LOCATIONS.find((l) => l.id === fallbackDest);
+      const fallbackName = fallbackLoc
+        ? language === 'en'
+          ? fallbackLoc.short_en
+          : fallbackLoc.short_hi
+        : fallbackDest;
+      setSelectedOrigin(newOriginId);
+      setSelectedDestination(fallbackDest);
+      setSameLocationMessage(
+        language === 'en'
+          ? `Origin and destination cannot be the same (${conflictName}). Destination moved to ${fallbackName} — pick your destination below.`
+          : `प्रस्थान और गंतव्य एक ही (${conflictName}) नहीं हो सकते। गंतव्य ${fallbackName} पर बदला गया — नीचे नया गंतव्य चुनें।`
+      );
+    } else {
+      setSameLocationMessage(null);
+      setSelectedOrigin(newOriginId);
+    }
+
     resetJourneyDependents();
     onClearMapRoute?.();
   }
