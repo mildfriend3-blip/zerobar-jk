@@ -1,0 +1,211 @@
+{
+  "generated_at": "2026-12-27T08:15:27.652725+00:00",
+  "source": "Geofabrik India Northern Zone OpenStreetMap Extract (ODbL)",
+  "territory": "Jammu & Kashmir UT (Jammu Division + Kashmir Division; Ladakh UT separated)",
+  "bbox": [
+    73.72,
+    32.2464,
+    76.8103,
+    34.8171
+  ],
+  "divisions": {
+    "jammu_division_pois": 7893,
+    "kashmir_division_pois": 9573,
+    "ladakh_ut_optional_pois": 5871
+  },
+  "district_coverage": {
+    "Kathua": {
+      "division": "jammu",
+      "road_segments": 1465,
+      "pois": 144
+    },
+    "Jammu": {
+      "division": "jammu",
+      "road_segments": 28427,
+      "pois": 1020
+    },
+    "Udhampur": {
+      "division": "jammu",
+      "road_segments": 839,
+      "pois": 458
+    },
+    "Reasi": {
+      "division": "jammu",
+      "road_segments": 773,
+      "pois": 206
+    },
+    "Udhampur district": {
+      "division": "jammu",
+      "road_segments": 654,
+      "pois": 486
+    },
+    "Doda": {
+      "division": "jammu",
+      "road_segments": 511,
+      "pois": 1241
+    },
+    "Ramban": {
+      "division": "jammu",
+      "road_segments": 255,
+      "pois": 408
+    },
+    "Reasi district": {
+      "division": "jammu",
+      "road_segments": 179,
+      "pois": 319
+    },
+    "Anantnag": {
+      "division": "kashmir",
+      "road_segments": 2885,
+      "pois": 1083
+    },
+    "Ramban district": {
+      "division": "jammu",
+      "road_segments": 283,
+      "pois": 340
+    },
+    "Baramulla": {
+      "division": "kashmir",
+      "road_segments": 6029,
+      "pois": 764
+    },
+    "Pulwama tehsil": {
+      "division": "kashmir",
+      "road_segments": 1426,
+      "pois": 178
+    },
+    "Pulwama": {
+      "division": "kashmir",
+      "road_segments": 2199,
+      "pois": 705
+    },
+    "Kathua district": {
+      "division": "jammu",
+      "road_segments": 923,
+      "pois": 738
+    },
+    "Kulgam": {
+      "division": "kashmir",
+      "road_segments": 1308,
+      "pois": 495
+    },
+    "Bandipore": {
+      "division": "kashmir",
+      "road_segments": 1999,
+      "pois": 304
+    },
+    "Srinagar (North)": {
+      "division": "kashmir",
+      "road_segments": 1274,
+      "pois": 82
+    },
+    "Ganderbal": {
+      "division": "kashmir",
+      "road_segments": 3095,
+      "pois": 433
+    },
+    "Srinagar (South)": {
+      "division": "kashmir",
+      "road_segments": 850,
+      "pois": 514
+    },
+    "Shopian": {
+      "division": "kashmir",
+      "road_segments": 1463,
+      "pois": 293
+    },
+    "Srinagar": {
+      "division": "kashmir",
+      "road_segments": 14389,
+      "pois": 3104
+    },
+    "Budgam": {
+      "division": "kashmir",
+      "road_segments": 5276,
+      "pois": 1111
+    },
+    "Badgam tehsil": {
+      "division": "kashmir",
+      "road_segments": 0,
+      "pois": 0
+    },
+    "Jammu district": {
+      "division": "jammu",
+      "road_segments": 14705,
+      "pois": 48
+    },
+    "Samba district": {
+      "division": "jammu",
+      "road_segments": 2112,
+      "pois": 282
+    },
+    "Samba": {
+      "division": "jammu",
+      "road_segments": 0,
+      "pois": 0
+    },
+    "Poonch district": {
+      "division": "jammu",
+      "road_segments": 600,
+      "pois": 281
+    },
+    "Kupwara": {
+      "division": "kashmir",
+      "road_segments": 441,
+      "pois": 188
+    },
+    "Kupwara District": {
+      "division": "kashmir",
+      "road_segments": 1388,
+      "pois": 253
+    },
+    "Bandipora": {
+      "division": "kashmir",
+      "road_segments": 0,
+      "pois": 0
+    },
+    "Rajouri District": {
+      "division": "jammu",
+      "road_segments": 1452,
+      "pois": 403
+    },
+    "Kishtwar": {
+      "division": "jammu",
+      "road_segments": 408,
+      "pois": 1131
+    }
+  },
+  "roads_summary": {
+    "total_segments": 104064,
+    "named_segments": 4527,
+    "unnamed_segments": 99537,
+    "missing_street_names_pct": 95.6,
+    "unique_named_streets": 1583,
+    "pedestrian_and_footpath_segments": 3519,
+    "bridge_segments": 5924,
+    "tunnel_segments": 269
+  },
+  "buildings_and_landuse": {
+    "building_footprints": 18888,
+    "parks_and_landuse_polygons": 4371,
+    "waterways_and_water_bodies": 3820,
+    "railway_lines": 888
+  },
+  "pois_summary": {
+    "total_pois": 17466,
+    "hospitals_and_pharmacies": 687,
+    "transit_stops": 311
+  },
+  "known_gaps": [
+    "Rural & inner-colony lanes in several J&K districts lack OSM name=* tags.",
+    "Building footprint density in OSM is higher in central Jammu & Srinagar than rural tehsils.",
+    "Many OSM POIs lack phone=* or opening_hours=* tags (marked unverified rather than fabricated)."
+  ],
+  "routing_graph_connectivity": {
+    "total_nodes": 2235498,
+    "total_directed_edges": 4525903,
+    "connected_components": 693,
+    "largest_component_nodes": 2099706,
+    "largest_component_pct": 93.9
+  }
+}

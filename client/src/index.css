@@ -1,0 +1,37 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    background-color: #FAF9F6;
+    color: #0F172A;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: #FAF9F6;
+    color: #0F172A;
+  }
+}
+
+@keyframes wavePulse {
+  0%, 100% {
+    transform: scaleY(0.45);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.audio-bar-1 {
+  animation: wavePulse 0.7s ease-in-out infinite;
+}
+.audio-bar-2 {
+  animation: wavePulse 0.7s ease-in-out 0.15s infinite;
+}
+.audio-bar-3 {
+  animation: wavePulse 0.7s ease-in-out 0.3s infinite;
+}

@@ -1,0 +1,54 @@
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    container_name: zerobar-postgis
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: zerobar_jk
+      POSTGRES_USER: zerobar
+      POSTGRES_PASSWORD: zerobar_dev_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./database/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zerobar -d zerobar_jk"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  martin:
+    image: ghcr.io/maplibre/martin:v0.15.0
+    container_name: zerobar-martin
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://zerobar:zerobar_dev_password@postgres:5432/zerobar_jk
+    ports:
+      - "3000:3000"
+    command: ["--listen-addresses", "0.0.0.0:3000"]
+
+  server:
+    build:
+      context: ./server
+    container_name: zerobar-server
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: 4000
+      DATABASE_URL: postgres://zerobar:zerobar_dev_password@postgres:5432/zerobar_jk
+      MARTIN_URL: http://martin:3000
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    ports:
+      - "4000:4000"
+    volumes:
+      - ./maps:/app/maps:ro
+      - ./server/data:/app/data
+
+volumes:
+  pgdata:

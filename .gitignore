@@ -1,0 +1,29 @@
+# Dependencies & Build Outputs
+node_modules/
+**/node_modules/
+dist/
+server/dist/
+client/dist/
+client/dev-dist/
+*.tsbuildinfo
+
+# Environment & Local State
+.env
+.env.local
+server/data/*.json
+server/data/*.db
+
+# Large Regenerable Raw OSM Inputs (> GitHub 50-100 MB limit)
+# Regenerate anytime via: python scripts/extract_jk_geofabrik.py
+maps/osm/*.osm.pbf
+maps/osm/raw-*.json
+maps/osm/validated-roads.geojson
+maps/osm/validated-buildings.geojson
+maps/osm/validated-landuse.geojson
+maps/osm/validated-water.geojson
+maps/osm/ladakh-optional-roads.geojson
+
+# Logs & OS Files
+*.log
+.DS_Store
+Thumbs.db
