@@ -1,4 +1,14 @@
-import { Bus, Home, Map as MapIcon, MessageSquareQuote, Plane, ShieldAlert } from 'lucide-react';
+import {
+  Bus,
+  Download,
+  HeartHandshake,
+  Home,
+  Hospital,
+  Map as MapIcon,
+  MessageSquareQuote,
+  Plane,
+  ShieldAlert,
+} from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { FlashcardModal } from './components/FlashcardModal';
 import { TopBar } from './components/TopBar';
@@ -193,7 +203,7 @@ export function App() {
     };
     const onOffline = () => {
       setIsBrowserOffline(true);
-      showToast('Offline detected — operating from local Dexie & OPFS storage.', 'offline');
+      showToast('Offline detected — using saved J&K data.', 'offline');
     };
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
@@ -285,17 +295,29 @@ export function App() {
     setActiveTab('maps');
   }
 
-  // Section 14: Five-tab bottom navigation (Home, Maps, Transit, Voice, SOS)
-  const navTabs: Array<{ id: TabId; label: string; Icon: typeof Home }> = [
-    { id: 'home', label: prefs.language === 'en' ? 'Home' : 'होम', Icon: Home },
-    { id: 'maps', label: prefs.language === 'en' ? 'Maps' : 'मैप्स', Icon: MapIcon },
-    { id: 'transit', label: prefs.language === 'en' ? 'Transit' : 'बस/ऑटो', Icon: Bus },
-    { id: 'voice', label: prefs.language === 'en' ? 'Voice' : 'आवाज़', Icon: MessageSquareQuote },
-    { id: 'sos', label: 'SOS', Icon: ShieldAlert },
+  // Section 13: Five primary navigation tabs (HOME | MAP | TRANSIT | CONNECT | SOS)
+  const navTabs: Array<{ id: TabId; testId: string; label: string; Icon: typeof Home }> = [
+    { id: 'home', testId: 'nav-home', label: prefs.language === 'en' ? 'Home' : 'होम', Icon: Home },
+    { id: 'maps', testId: 'nav-maps', label: prefs.language === 'en' ? 'Map' : 'मैप', Icon: MapIcon },
+    {
+      id: 'transit',
+      testId: 'nav-transit',
+      label: prefs.language === 'en' ? 'Transit' : 'यात्रा',
+      Icon: Bus,
+    },
+    {
+      id: 'home_connect',
+      testId: 'nav-connect',
+      label: prefs.language === 'en' ? 'Connect' : 'कनेक्ट',
+      Icon: HeartHandshake,
+    },
+    { id: 'sos', testId: 'nav-sos', label: 'SOS', Icon: ShieldAlert },
   ];
 
+  const isMapView = activeTab === 'maps';
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF9F6] text-[#0F172A]">
+    <div className="min-h-screen flex flex-col bg-[#F7F8FA] text-[#17212B]">
       <TopBar
         isEffectiveOffline={isEffectiveOffline}
         packValidated={packValidated}
@@ -312,21 +334,106 @@ export function App() {
         onNavigate={setActiveTab}
       />
 
+      {/* Unified Responsive Nav: Sticky horizontal sub-bar on desktop, Fixed 5-tab bar at bottom on mobile */}
+      <nav
+        aria-label="Primary Navigation"
+        className="fixed bottom-0 inset-x-0 z-40 md:static md:z-30 bg-white/95 backdrop-blur-sm border-t md:border-t-0 md:border-b border-slate-200 shadow-[0_-2px_12px_rgba(23,33,43,0.06)] md:shadow-none"
+      >
+        <div className="max-w-7xl mx-auto px-1.5 sm:px-5 py-1 md:py-1.5 flex items-center justify-between gap-2">
+          <div className="grid grid-cols-5 md:flex md:items-center gap-1 w-full md:w-auto">
+            {navTabs.map(({ id, testId, label, Icon }) => {
+              const active = activeTab === id;
+              const isSos = id === 'sos';
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setActiveTab(id)}
+                  data-testid={testId}
+                  className={`flex flex-col md:flex-row items-center justify-center gap-0.5 md:gap-2 rounded-xl py-1.5 px-2 md:px-3.5 transition-colors ${
+                    prefs.easy_mode ? 'min-h-[56px] md:min-h-[40px]' : 'min-h-[50px] md:min-h-[36px]'
+                  } ${
+                    active
+                      ? isSos
+                        ? 'bg-[#DC4545] text-white'
+                        : 'bg-[#142A43] text-white'
+                      : isSos
+                        ? 'text-[#DC4545] hover:bg-red-50'
+                        : 'text-[#64748B] hover:text-[#17212B] hover:bg-slate-100'
+                  }`}
+                >
+                  <Icon
+                    className={`w-4 h-4 shrink-0 ${
+                      active && !isSos ? 'text-[#D97706]' : ''
+                    }`}
+                  />
+                  <span className="text-[11px] md:text-xs font-semibold leading-none">{label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Desktop Quick Shortcuts to Secondary Screens */}
+          <div className="hidden lg:flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setActiveTab('hospitals')}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-colors ${
+                activeTab === 'hospitals'
+                  ? 'bg-slate-100 text-[#142A43] font-semibold'
+                  : 'text-[#64748B] hover:text-[#17212B] hover:bg-slate-50'
+              }`}
+            >
+              <Hospital className="w-3.5 h-3.5" />
+              <span>Hospitals</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('voice')}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-colors ${
+                activeTab === 'voice'
+                  ? 'bg-slate-100 text-[#142A43] font-semibold'
+                  : 'text-[#64748B] hover:text-[#17212B] hover:bg-slate-50'
+              }`}
+            >
+              <MessageSquareQuote className="w-3.5 h-3.5" />
+              <span>Voice Helper</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('downloads')}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-colors ${
+                activeTab === 'downloads'
+                  ? 'bg-slate-100 text-[#142A43] font-semibold'
+                  : 'text-[#64748B] hover:text-[#17212B] hover:bg-slate-50'
+              }`}
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Offline Maps</span>
+            </button>
+          </div>
+        </div>
+      </nav>
+
       {toast && (
         <div
           role="status"
           data-testid="sync-toast"
-          className={`fixed top-28 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md rounded-2xl px-4 py-3 text-xs sm:text-sm font-black shadow-2xl border-2 text-center ${
+          className={`fixed top-16 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-md rounded-xl px-4 py-2.5 text-xs sm:text-sm font-semibold shadow-lg border text-center ${
             toast.tone === 'success'
-              ? 'bg-[#059669] text-white border-emerald-200'
-              : 'bg-[#0F172A] text-amber-300 border-[#D97706]'
+              ? 'bg-[#16845B] text-white border-emerald-700'
+              : 'bg-[#142A43] text-amber-200 border-[#D97706]'
           }`}
         >
           {toast.message}
         </div>
       )}
 
-      <main className="flex-1 max-w-4xl w-full mx-auto px-3.5 sm:px-5 pt-4 pb-28">
+      <main
+        className={`flex-1 w-full mx-auto px-3.5 sm:px-5 pt-4 pb-24 md:pb-8 ${
+          isMapView ? 'max-w-7xl' : 'max-w-5xl'
+        }`}
+      >
         {activeTab === 'home' && (
           <HomePage
             language={prefs.language}
@@ -336,6 +443,9 @@ export function App() {
             poisCount={pois.length}
             hospitalsCount={hospitals.length}
             stopsCount={transitStops.length}
+            gnssFix={gnss.fix}
+            gnssStatus={gnss.status}
+            onRequestGnss={gnss.requestSingleFix}
             onNavigate={setActiveTab}
           />
         )}
@@ -394,6 +504,7 @@ export function App() {
             onDeleteSosProfile={handleDeleteSosProfile}
             onToggleSaveGpsHistory={handleToggleSaveGpsHistory}
             onOpenHomeConnect={() => setActiveTab('home_connect')}
+            onNavigate={setActiveTab}
           />
         )}
 
@@ -456,10 +567,10 @@ export function App() {
           />
         )}
 
-        {/* Footer with OSM Attribution & Test Offline Mode Toggle */}
-        <footer className="mt-8 pt-4 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600">
-          <p className="font-semibold text-center sm:text-left">
-            Map &amp; POI data © OpenStreetMap contributors (ODbL) • ZeroBar J&amp;K
+        {/* Restrained Footer with OSM Attribution & Test Offline Mode Switch */}
+        <footer className="mt-8 pt-4 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#64748B]">
+          <p className="font-medium text-center sm:text-left">
+            Map &amp; POI data © OpenStreetMap contributors (ODbL) • ZeroBar J&amp;K — Navigate Without Internet
           </p>
           <button
             type="button"
@@ -475,10 +586,10 @@ export function App() {
               }
             }}
             data-testid="test-offline-toggle"
-            className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 font-extrabold ${
+            className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
               simulatedOffline
-                ? 'bg-[#0F172A] text-amber-300 border-[#D97706]'
-                : 'bg-white text-slate-700 border-slate-300'
+                ? 'bg-[#142A43] text-amber-300 border-[#142A43]'
+                : 'bg-white text-[#17212B] border-slate-200 hover:bg-slate-50'
             }`}
           >
             <Plane className="w-3.5 h-3.5" />
@@ -486,41 +597,6 @@ export function App() {
           </button>
         </footer>
       </main>
-
-      {/* 5-Tab Bottom Navigation */}
-      <nav
-        aria-label="Bottom Navigation"
-        className="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t-2 border-slate-300 shadow-[0_-4px_20px_rgba(15,23,42,0.08)]"
-      >
-        <div className="max-w-4xl mx-auto grid grid-cols-5 gap-1 px-1.5 py-1.5">
-          {navTabs.map(({ id, label, Icon }) => {
-            const active = activeTab === id;
-            const isSos = id === 'sos';
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setActiveTab(id)}
-                data-testid={`nav-${id}`}
-                className={`flex flex-col items-center justify-center rounded-2xl py-2 px-1 transition active:scale-95 ${
-                  prefs.easy_mode ? 'min-h-[68px]' : 'min-h-[56px]'
-                } ${
-                  active
-                    ? isSos
-                      ? 'bg-[#DC2626] text-white'
-                      : 'bg-[#0F172A] text-amber-300'
-                    : isSos
-                      ? 'text-[#DC2626] hover:bg-red-50'
-                      : 'text-slate-700 hover:bg-slate-100'
-                }`}
-              >
-                <Icon className={prefs.easy_mode ? 'w-6 h-6' : 'w-5 h-5'} />
-                <span className="text-[11px] sm:text-xs font-black mt-1 leading-none">{label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
 
       <FlashcardModal
         data={flashcard}

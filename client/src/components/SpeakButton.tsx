@@ -1,4 +1,4 @@
-import { Square, Volume2 } from 'lucide-react';
+import { Volume2, Square } from 'lucide-react';
 import type { LanguageCode } from '../types';
 import { UI_LABELS, pickText } from '../utils/i18n';
 import { useSpeech } from '../utils/tts';
@@ -11,7 +11,7 @@ interface SpeakButtonProps {
   easyMode: boolean;
   labelHi?: string;
   labelEn?: string;
-  variant?: 'primary' | 'amber' | 'dark' | 'sos';
+  variant?: 'primary' | 'amber' | 'dark' | 'sos' | 'subtle';
   className?: string;
 }
 
@@ -23,7 +23,7 @@ export function SpeakButton({
   easyMode,
   labelHi,
   labelEn,
-  variant = 'amber',
+  variant = 'subtle',
   className = '',
 }: SpeakButtonProps) {
   const { speakingId, speak } = useSpeech();
@@ -36,10 +36,12 @@ export function SpeakButton({
   const stopLabel = pickText(uiLang, UI_LABELS.stop);
 
   const colorMap: Record<NonNullable<SpeakButtonProps['variant']>, string> = {
-    primary: 'bg-[#059669] hover:bg-emerald-700 text-white border-emerald-800',
-    amber: 'bg-[#D97706] hover:bg-amber-700 text-white border-amber-800',
-    dark: 'bg-[#0F172A] hover:bg-slate-800 text-white border-slate-950',
-    sos: 'bg-[#DC2626] hover:bg-red-700 text-white border-red-900',
+    primary: 'bg-[#16845B] hover:bg-[#126b4a] text-white border-transparent',
+    amber: 'bg-[#D97706] hover:bg-amber-700 text-white border-transparent',
+    dark: 'bg-[#142A43] hover:bg-[#1d3958] text-white border-transparent',
+    sos: 'bg-[#DC4545] hover:bg-red-700 text-white border-transparent',
+    subtle:
+      'bg-white hover:bg-slate-50 text-[#17212B] border-slate-200 hover:border-slate-300 shadow-[0_1px_2px_rgba(23,33,43,0.05)]',
   };
 
   return (
@@ -47,30 +49,25 @@ export function SpeakButton({
       type="button"
       onClick={() => speak(id, text, speechLang)}
       aria-label={isPlaying ? stopLabel : listenLabel}
-      className={`inline-flex items-center justify-center gap-2 rounded-2xl border-b-4 font-bold transition-transform active:scale-95 ${
+      className={`inline-flex items-center justify-center gap-1.5 rounded-xl border font-medium transition-colors active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D97706] ${
         isPlaying
-          ? 'bg-[#0F172A] text-amber-300 border-amber-500 ring-2 ring-amber-400'
+          ? 'bg-[#142A43] text-amber-200 border-[#142A43]'
           : colorMap[variant]
       } ${
         easyMode
-          ? 'min-h-[68px] px-5 py-3 text-lg shadow-lg'
-          : 'min-h-[46px] px-4 py-2 text-sm shadow-sm'
+          ? 'min-h-[52px] px-4 py-2.5 text-base font-semibold'
+          : 'min-h-[38px] px-3 py-1.5 text-xs sm:text-sm'
       } ${className}`}
     >
       {isPlaying ? (
         <>
-          <span className="flex items-end gap-0.5 h-5" aria-hidden="true">
-            <span className="w-1 h-4 bg-amber-300 rounded-full audio-bar-1" />
-            <span className="w-1 h-5 bg-amber-300 rounded-full audio-bar-2" />
-            <span className="w-1 h-3.5 bg-amber-300 rounded-full audio-bar-3" />
-          </span>
-          <Square className="w-4 h-4 fill-current" />
+          <Square className="w-3.5 h-3.5 fill-current shrink-0" />
           <span>{stopLabel}</span>
         </>
       ) : (
         <>
-          <Volume2 className={easyMode ? 'w-6 h-6 shrink-0' : 'w-5 h-5 shrink-0'} />
-          <span>🔊 {listenLabel}</span>
+          <Volume2 className={easyMode ? 'w-5 h-5 shrink-0' : 'w-4 h-4 shrink-0'} />
+          <span>{listenLabel}</span>
         </>
       )}
     </button>

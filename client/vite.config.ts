@@ -21,8 +21,8 @@ export default defineConfig({
         short_name: 'ZeroBar J&K',
         description:
           'Offline-first Jammu & Kashmir navigation, PMTiles maps, A* routing, nearby hospitals, transit fares, and SOS QR.',
-        theme_color: '#D97706',
-        background_color: '#FAF9F6',
+        theme_color: '#142A43',
+        background_color: '#F7F8FA',
         display: 'standalone',
         orientation: 'portrait',
         start_url: '/',

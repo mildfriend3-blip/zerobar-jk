@@ -5,7 +5,7 @@ import {
   Navigation,
   PhoneCall,
   Search,
-  ShieldAlert,
+  Shield,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { SpeakButton } from '../components/SpeakButton';
@@ -23,14 +23,13 @@ interface HospitalsPageProps {
 }
 
 const TYPE_FILTERS = [
-  { id: 'all', label: 'All Medical' },
-  { id: 'hospital', label: 'Hospitals' },
-  { id: 'government_hospital', label: 'Govt Hospitals' },
-  { id: 'private_hospital', label: 'Private Hospitals' },
-  { id: 'medical_college', label: 'Medical Colleges' },
-  { id: 'clinic', label: 'Clinics' },
+  { id: 'all', label: 'All' },
+  { id: 'government_hospital', label: 'Government' },
+  { id: 'private_hospital', label: 'Private' },
   { id: 'emergency_facility', label: 'Emergency' },
-  { id: 'pharmacy', label: 'Pharmacies' },
+  { id: 'pharmacy', label: 'Pharmacy' },
+  { id: 'clinic', label: 'Clinics' },
+  { id: 'medical_college', label: 'Medical Colleges' },
 ] as const;
 
 const DIST_FILTERS = [
@@ -38,10 +37,9 @@ const DIST_FILTERS = [
   { km: 3, label: 'Within 3 km' },
   { km: 5, label: 'Within 5 km' },
   { km: 10, label: 'Within 10 km' },
-  { km: 0, label: 'All Available' },
+  { km: 0, label: 'All' },
 ] as const;
 
-// Jammu Tawi Station fallback reference ONLY for sorting when GNSS is not active, clearly labeled!
 const JAMMU_CENTER_REF = { lat: 32.7266, lng: 74.857 };
 
 export function HospitalsPage({
@@ -65,8 +63,8 @@ export function HospitalsPage({
     const q = search.trim().toLowerCase();
     return hospitals
       .filter((h) => {
-        if (typeFilter === 'hospital') {
-          if (h.hospital_type === 'pharmacy' || h.hospital_type === 'clinic') return false;
+        if (typeFilter === 'emergency_facility') {
+          if (!h.emergency_available && h.hospital_type !== 'emergency_facility') return false;
         } else if (typeFilter !== 'all' && h.hospital_type !== typeFilter) {
           return false;
         }
@@ -109,126 +107,147 @@ export function HospitalsPage({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* Page Heading & Audio Assist */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-black text-[#0F172A]">
-            {language === 'en' ? '🏥 Nearby Hospitals & Medical Help' : '🏥 नजदीकी अस्पताल और दवाखाना'}
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#17212B]">
+            {language === 'en' ? 'Healthcare Near You' : 'आपके पास स्वास्थ्य सेवाएं'}
           </h1>
-          <p className="text-xs sm:text-sm text-slate-600 font-medium">
+          <p className="text-sm text-[#64748B] mt-0.5">
             {gnssFix
-              ? `Sorted by distance from your GNSS location (${gnssFix.lat.toFixed(4)}, ${gnssFix.lng.toFixed(4)} ±${gnssFix.accuracy}m)`
-              : 'GNSS location not active yet — showing distance from central Jammu reference. Tap Locate for live distance.'}
+              ? `Distances sorted from GNSS position (${gnssFix.lat.toFixed(4)}, ${gnssFix.lng.toFixed(4)} • ±${gnssFix.accuracy}m)`
+              : 'Sorted from central Jammu reference. Tap Locate for your live GNSS distance.'}
           </p>
         </div>
         <SpeakButton
           id="hosp-intro"
-          text="आपातकाल में सबसे नजदीकी अस्पताल खोजने के लिए लाल बटन दबाएं। सभी अस्पताल ओपनस्ट्रीटमैप डेटा से ऑफलाइन दिख रहे हैं।"
+          text="आपातकाल में सबसे नजदीकी अस्पताल जाने के लिए फाइंड नियरेस्ट हॉस्पिटल दबाएं। सभी अस्पताल बिना इंटरनेट दूरी के अनुसार दिख रहे हैं।"
           uiLang={language}
           easyMode={easyMode}
         />
       </div>
 
-      {/* Prominent FIND NEAREST HOSPITAL + GNSS Locate */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-        <button
-          type="button"
-          onClick={handleFindNearest}
-          data-testid="find-nearest-hospital-btn"
-          className={`sm:col-span-2 inline-flex items-center justify-center gap-2.5 rounded-3xl bg-[#DC2626] hover:bg-red-700 text-white font-black border-b-4 border-red-950 shadow-lg px-5 active:scale-95 ${
-            easyMode ? 'min-h-[76px] text-xl' : 'min-h-[56px] text-base'
-          }`}
-        >
-          <Hospital className="w-6 h-6 shrink-0" />
-          <span>FIND NEAREST HOSPITAL</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onRequestGnss}
-          className="inline-flex items-center justify-center gap-2 rounded-3xl bg-[#0F172A] text-amber-300 font-black border-b-4 border-slate-950 px-4 py-3 text-sm active:scale-95"
-        >
-          <LocateFixed className="w-5 h-5" />
-          <span>{gnssFix ? 'Refresh GNSS' : 'Get My GNSS'}</span>
-        </button>
-      </div>
-
-      {/* Search & Emergency Services Toggle */}
-      <div className="flex flex-wrap gap-2">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search hospital, clinic, pharmacy..."
-            className="w-full rounded-2xl border-2 border-slate-300 bg-white pl-10 pr-3 py-2.5 text-sm font-medium focus:border-[#D97706] focus:outline-none"
-          />
+      {/* Location & Emergency Dispatch Header Bar */}
+      <section className="rounded-2xl bg-white border border-slate-200 p-4 shadow-[0_1px_3px_rgba(23,33,43,0.05)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-red-50 text-[#DC4545] flex items-center justify-center shrink-0">
+            <Hospital className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-xs font-medium text-[#64748B]">
+              {sortedHospitals.length} facilities within {radiusKm > 0 ? `${radiusKm} km` : 'J&K'}
+            </p>
+            <p className="text-sm font-semibold text-[#17212B]">
+              {sortedHospitals[0]
+                ? `Nearest: ${sortedHospitals[0].hospital_name} (${sortedHospitals[0].distKm.toFixed(2)} km)`
+                : 'Adjust radius to discover nearby hospitals'}
+            </p>
+          </div>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowEmergencyServices(!showEmergencyServices)}
-          className={`inline-flex items-center gap-1.5 rounded-2xl border-2 px-3.5 py-2 text-xs font-black ${
-            showEmergencyServices
-              ? 'bg-[#0F172A] text-amber-300 border-[#D97706]'
-              : 'bg-white text-[#0F172A] border-slate-300'
-          }`}
-        >
-          <ShieldAlert className="w-4 h-4" />
-          <span>Police / Fire ({emergencyServices.length})</span>
-        </button>
-      </div>
 
-      {/* Facility Type Filters */}
-      <div className="flex flex-wrap gap-1.5">
-        {TYPE_FILTERS.map((tf) => (
+        <div className="flex flex-wrap items-center gap-2">
           <button
-            key={tf.id}
             type="button"
-            onClick={() => setTypeFilter(tf.id)}
-            className={`rounded-xl border px-3 py-1.5 text-xs font-black transition ${
-              typeFilter === tf.id
-                ? 'bg-[#0F172A] text-white border-[#0F172A]'
-                : 'bg-white text-slate-700 border-slate-300 hover:border-amber-500'
+            onClick={onRequestGnss}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#F7F8FA] hover:bg-slate-100 border border-slate-200 px-3 py-2 text-xs font-semibold text-[#142A43]"
+          >
+            <LocateFixed className="w-3.5 h-3.5" />
+            <span>{gnssFix ? 'Refresh GNSS' : 'Locate Me'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleFindNearest}
+            data-testid="find-nearest-hospital-btn"
+            className={`inline-flex items-center justify-center gap-2 rounded-xl bg-[#DC4545] hover:bg-red-600 text-white font-semibold px-4 shadow-sm transition-colors ${
+              easyMode ? 'min-h-[54px] text-base' : 'min-h-[40px] text-xs sm:text-sm'
             }`}
           >
-            {tf.label}
+            <Navigation className="w-4 h-4" />
+            <span>Find Nearest Hospital</span>
           </button>
-        ))}
-      </div>
+        </div>
+      </section>
 
-      {/* Distance Filters */}
-      <div className="flex flex-wrap gap-1.5">
-        {DIST_FILTERS.map((df) => (
+      {/* Search, Police/Fire Drawer & Clean Filter Chips */}
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap gap-2">
+          <div className="relative flex-1 min-w-[200px]">
+            <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search hospital, clinic, pharmacy..."
+              className="w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 py-2 text-sm text-[#17212B] placeholder:text-[#64748B] focus:border-[#142A43] focus:outline-none"
+            />
+          </div>
           <button
-            key={df.km}
             type="button"
-            onClick={() => setRadiusKm(df.km)}
-            className={`rounded-xl border px-3 py-1.5 text-xs font-black transition ${
-              radiusKm === df.km
-                ? 'bg-[#059669] text-white border-emerald-800'
-                : 'bg-emerald-50 text-emerald-950 border-emerald-300'
+            onClick={() => setShowEmergencyServices(!showEmergencyServices)}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors ${
+              showEmergencyServices
+                ? 'bg-[#142A43] text-white border-[#142A43]'
+                : 'bg-white text-[#17212B] border-slate-200 hover:bg-slate-50'
             }`}
           >
-            {df.label}
+            <Shield className="w-3.5 h-3.5" />
+            <span>Police / Fire ({emergencyServices.length})</span>
           </button>
-        ))}
+        </div>
+
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex flex-wrap gap-1.5">
+            {TYPE_FILTERS.map((tf) => (
+              <button
+                key={tf.id}
+                type="button"
+                onClick={() => setTypeFilter(tf.id)}
+                className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                  typeFilter === tf.id
+                    ? 'bg-[#142A43] text-white border-[#142A43]'
+                    : 'bg-white text-[#17212B] border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                {tf.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {DIST_FILTERS.map((df) => (
+              <button
+                key={df.km}
+                type="button"
+                onClick={() => setRadiusKm(df.km)}
+                className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+                  radiusKm === df.km
+                    ? 'bg-[#16845B] text-white border-[#16845B]'
+                    : 'bg-white text-[#64748B] border-slate-200 hover:text-[#17212B]'
+                }`}
+              >
+                {df.label}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
-      {/* Police & Fire Stations Drawer */}
+      {/* Police & Fire Services Drawer */}
       {showEmergencyServices && (
-        <section className="rounded-3xl bg-slate-900 text-white p-4 space-y-2.5">
-          <h2 className="font-black text-sm text-amber-300">
+        <section className="rounded-2xl bg-white border border-slate-200 p-4 space-y-3 shadow-sm">
+          <h2 className="font-semibold text-sm text-[#17212B]">
             Nearby Police &amp; Fire Stations (OpenStreetMap)
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {emergencyServices.map((es) => (
               <div
                 key={es.id}
-                className="rounded-2xl bg-slate-800 border border-slate-700 p-3 flex items-center justify-between gap-2"
+                className="rounded-xl bg-[#F7F8FA] border border-slate-200 p-3 flex items-center justify-between gap-2"
               >
                 <div className="min-w-0">
-                  <p className="text-xs font-black text-white truncate">{es.name}</p>
-                  <p className="text-[11px] text-slate-300">
+                  <p className="text-xs font-semibold text-[#17212B] truncate">{es.name}</p>
+                  <p className="text-[11px] text-[#64748B] tabular-nums">
                     {es.subcategory?.replace(/_/g, ' ')} • {es.distKm.toFixed(2)} km
                   </p>
                 </div>
@@ -237,7 +256,7 @@ export function HospitalsPage({
                   onClick={() =>
                     onNavigateToCoord({ name: es.name, lat: es.latitude, lng: es.longitude })
                   }
-                  className="rounded-xl bg-amber-500 text-[#0F172A] px-2.5 py-1.5 text-xs font-black shrink-0"
+                  className="rounded-lg bg-[#142A43] text-white px-2.5 py-1 text-xs font-semibold shrink-0"
                 >
                   Navigate
                 </button>
@@ -247,108 +266,119 @@ export function HospitalsPage({
         </section>
       )}
 
-      {/* Results Count & Disclaimer */}
-      <div className="flex items-center justify-between text-xs font-bold text-slate-600 px-1">
-        <span>Showing {sortedHospitals.length} OpenStreetMap medical facilities</span>
-        <span>Source: OpenStreetMap (ODbL)</span>
-      </div>
-
       {/* Hospital Cards */}
       {sortedHospitals.length === 0 ? (
-        <div className="rounded-3xl bg-amber-50 border-2 border-amber-300 p-5 text-center space-y-2">
-          <AlertCircle className="w-7 h-7 text-[#D97706] mx-auto" />
-          <p className="font-black text-sm text-[#0F172A]">
-            No facilities found within {radiusKm} km for this filter. Try &quot;All Available&quot;.
+        <div className="rounded-2xl bg-white border border-slate-200 p-6 text-center space-y-2">
+          <AlertCircle className="w-6 h-6 text-[#D97706] mx-auto" />
+          <p className="font-semibold text-sm text-[#17212B]">
+            No facilities found within {radiusKm} km for this filter. Try expanding to &quot;All&quot;.
           </p>
         </div>
       ) : (
-        <div className="space-y-3">
-          {sortedHospitals.slice(0, 50).map((h) => (
-            <article
-              key={h.id}
-              data-testid={`hospital-card-${h.id}`}
-              className="rounded-3xl bg-white border-2 border-slate-300 p-4 shadow-sm space-y-3"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="rounded-full bg-rose-100 text-rose-900 border border-rose-300 px-2.5 py-0.5 text-[11px] font-black uppercase">
-                      {h.hospital_type.replace(/_/g, ' ')}
-                    </span>
-                    {h.emergency_available === true && (
-                      <span className="rounded-full bg-[#DC2626] text-white px-2.5 py-0.5 text-[11px] font-black">
-                        Emergency Verified
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          {sortedHospitals.slice(0, 50).map((h, idx) => {
+            const isNearest = idx === 0;
+            return (
+              <article
+                key={h.id}
+                data-testid={`hospital-card-${h.id}`}
+                className={`rounded-2xl bg-white border p-4 shadow-[0_1px_3px_rgba(23,33,43,0.05)] flex flex-col justify-between gap-3.5 ${
+                  isNearest ? 'border-[#16845B] ring-1 ring-[#16845B]/20' : 'border-slate-200'
+                }`}
+              >
+                <div className="space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {isNearest && (
+                        <span className="rounded-md bg-emerald-50 text-[#16845B] border border-emerald-200 px-2 py-0.5 text-[11px] font-semibold">
+                          Nearest
+                        </span>
+                      )}
+                      <span className="rounded-md bg-slate-100 text-[#142A43] px-2 py-0.5 text-[11px] font-medium capitalize">
+                        {h.hospital_type.replace(/_/g, ' ')}
                       </span>
-                    )}
-                    <span className="rounded-full bg-slate-100 text-slate-700 px-2 py-0.5 text-[10px] font-bold">
-                      {h.verification_status === 'osm_sourced' ? 'OSM Sourced' : h.verification_status}
+                      {h.emergency_available === true && (
+                        <span className="rounded-md bg-red-50 text-[#DC4545] border border-red-200 px-2 py-0.5 text-[11px] font-semibold">
+                          Emergency
+                        </span>
+                      )}
+                    </div>
+
+                    <span className="text-sm font-bold text-[#16845B] tabular-nums shrink-0">
+                      {h.distKm.toFixed(2)} km
                     </span>
                   </div>
-                  <h2 className="text-base sm:text-lg font-black text-[#0F172A] mt-1">
+
+                  <h2 className="text-base font-semibold text-[#17212B] leading-snug">
                     {h.hospital_name}
                   </h2>
+
+                  <div className="text-xs text-[#64748B] space-y-0.5">
+                    <p>{h.address || 'Address not recorded in OSM'}</p>
+                    {h.opening_hours && <p>Hours: {h.opening_hours}</p>}
+                    <p>
+                      Phone:{' '}
+                      <span className="font-medium text-[#17212B] tabular-nums">
+                        {h.phone_number || 'Not verified in OSM'}
+                      </span>
+                    </p>
+                  </div>
                 </div>
 
-                <span className="rounded-2xl bg-emerald-100 text-[#059669] border border-emerald-300 px-3 py-1 text-sm font-black shrink-0">
-                  {h.distKm.toFixed(2)} km
-                </span>
-              </div>
-
-              <div className="text-xs text-slate-700 space-y-0.5 font-medium">
-                <p>Address: {h.address || 'Not recorded in OSM'}</p>
-                <p>Hours: {h.opening_hours || 'Opening hours not verified'}</p>
-                <p>Phone: {h.phone_number || 'Phone not verified in OSM'}</p>
-              </div>
-
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    onNavigateToCoord({
-                      name: h.hospital_name,
-                      lat: h.latitude,
-                      lng: h.longitude,
-                    })
-                  }
-                  className={`flex-1 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#0F172A] hover:bg-slate-800 text-amber-300 font-black px-4 active:scale-95 ${
-                    easyMode ? 'min-h-[60px] text-base' : 'min-h-[44px] text-xs sm:text-sm'
-                  }`}
-                >
-                  <Navigation className="w-4 h-4" />
-                  <span>Navigate Offline</span>
-                </button>
-
-                {h.phone_number ? (
-                  <a
-                    href={`tel:${h.phone_number.replace(/[^+\d]/g, '')}`}
-                    className={`inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#059669] text-white font-black px-4 ${
-                      easyMode ? 'min-h-[60px] text-base' : 'min-h-[44px] text-xs sm:text-sm'
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onNavigateToCoord({
+                        name: h.hospital_name,
+                        lat: h.latitude,
+                        lng: h.longitude,
+                      })
+                    }
+                    className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl ${
+                      isNearest
+                        ? 'bg-[#DC4545] hover:bg-red-600 text-white'
+                        : 'bg-[#142A43] hover:bg-[#1e3a5f] text-white'
+                    } font-semibold px-3.5 transition-colors ${
+                      easyMode ? 'min-h-[52px] text-sm' : 'min-h-[38px] text-xs'
                     }`}
                   >
-                    <PhoneCall className="w-4 h-4" />
-                    <span>Call</span>
-                  </a>
-                ) : (
-                  <a
-                    href="tel:108"
-                    className={`inline-flex items-center justify-center gap-1.5 rounded-2xl bg-red-50 border-2 border-red-300 text-[#DC2626] font-black px-4 ${
-                      easyMode ? 'min-h-[60px] text-base' : 'min-h-[44px] text-xs sm:text-sm'
-                    }`}
-                  >
-                    <PhoneCall className="w-4 h-4" />
-                    <span>Call 108</span>
-                  </a>
-                )}
+                    <Navigation className="w-3.5 h-3.5" />
+                    <span>Navigate</span>
+                  </button>
 
-                <SpeakButton
-                  id={`hosp-spk-${h.id}`}
-                  text={`${h.hospital_name}। दूरी ${h.distKm.toFixed(1)} किलोमीटर।`}
-                  uiLang={language}
-                  easyMode={easyMode}
-                />
-              </div>
-            </article>
-          ))}
+                  {h.phone_number ? (
+                    <a
+                      href={`tel:${h.phone_number.replace(/[^+\d]/g, '')}`}
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#16845B] hover:bg-[#126b4a] text-white font-semibold px-3.5 ${
+                        easyMode ? 'min-h-[52px] text-sm' : 'min-h-[38px] text-xs'
+                      }`}
+                    >
+                      <PhoneCall className="w-3.5 h-3.5" />
+                      <span>Call</span>
+                    </a>
+                  ) : (
+                    <a
+                      href="tel:108"
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-[#DC4545] font-semibold px-3.5 ${
+                        easyMode ? 'min-h-[52px] text-sm' : 'min-h-[38px] text-xs'
+                      }`}
+                    >
+                      <PhoneCall className="w-3.5 h-3.5" />
+                      <span>108</span>
+                    </a>
+                  )}
+
+                  <SpeakButton
+                    id={`hosp-spk-${h.id}`}
+                    text={`${h.hospital_name}। दूरी ${h.distKm.toFixed(1)} किलोमीटर।`}
+                    uiLang={language}
+                    easyMode={easyMode}
+                  />
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
     </div>

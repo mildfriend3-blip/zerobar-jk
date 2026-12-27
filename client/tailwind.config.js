@@ -4,20 +4,23 @@ export default {
   theme: {
     extend: {
       colors: {
-        canvas: '#FAF9F6',
-        ink: '#0F172A',
+        canvas: '#F7F8FA',
+        surface: '#FFFFFF',
+        ink: '#17212B',
+        muted: '#64748B',
+        navy: '#142A43',
         saffron: '#D97706',
-        emeraldSafe: '#059669',
-        sosRed: '#DC2626',
+        emeraldSafe: '#16845B',
+        sosRed: '#DC4545',
       },
       fontFamily: {
         sans: [
+          'Inter',
+          'Noto Sans Devanagari',
+          'Noto Sans',
           'system-ui',
           '-apple-system',
           'Segoe UI',
-          'Noto Sans Devanagari',
-          'Mangal',
-          'Roboto',
           'sans-serif',
         ],
       },

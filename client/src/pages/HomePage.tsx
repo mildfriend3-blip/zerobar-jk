@@ -1,7 +1,24 @@
-import { ArrowRight, CheckCircle2, Download, HelpCircle, Send, ShieldCheck, Sparkles } from 'lucide-react';
+import {
+  ArrowRight,
+  Bus,
+  CheckCircle2,
+  ClipboardCheck,
+  Download,
+  HeartHandshake,
+  HelpCircle,
+  Hospital,
+  LocateFixed,
+  Map as MapIcon,
+  MessageSquareQuote,
+  Search,
+  Send,
+  ShieldAlert,
+  Wifi,
+} from 'lucide-react';
 import { useState } from 'react';
 import { SpeakButton } from '../components/SpeakButton';
-import type { LanguageCode, TabId } from '../types';
+import type { GnssStatus } from '../gps/useGnss';
+import type { GnssFix, LanguageCode, TabId } from '../types';
 import { localOfflineAssistant } from '../utils/i18n';
 
 interface HomePageProps {
@@ -12,6 +29,9 @@ interface HomePageProps {
   poisCount: number;
   hospitalsCount: number;
   stopsCount: number;
+  gnssFix: GnssFix | null;
+  gnssStatus: GnssStatus;
+  onRequestGnss: () => void;
   onNavigate: (tab: TabId) => void;
 }
 
@@ -23,6 +43,9 @@ export function HomePage({
   poisCount,
   hospitalsCount,
   stopsCount,
+  gnssFix,
+  gnssStatus,
+  onRequestGnss,
   onNavigate,
 }: HomePageProps) {
   const [query, setQuery] = useState('');
@@ -32,75 +55,6 @@ export function HomePage({
     answer_hi: string;
     source: string;
   } | null>(null);
-
-  // Section 13: Five primary actions on Home Dashboard
-  const primaryActions: Array<{
-    tab: TabId;
-    emoji: string;
-    titleHi: string;
-    titleDogri: string;
-    titleEn: string;
-    subHi: string;
-    subEn: string;
-    badge: string;
-    color: string;
-  }> = [
-    {
-      tab: 'transit',
-      emoji: '🚌',
-      titleHi: 'बस, टैक्सी और सही किराया',
-      titleDogri: 'बस, टैक्सी ते सही किराया',
-      titleEn: 'Bus & Taxi',
-      subHi: 'ई-बस, मेटाडोर, ऑटो और कटरा किराया गाइड',
-      subEn: 'Matadors, Smart City E-Bus, Auto & Taxi fares',
-      badge: `${stopsCount} Stops`,
-      color: 'bg-amber-50 border-amber-500 hover:bg-amber-100',
-    },
-    {
-      tab: 'maps',
-      emoji: '🗺️',
-      titleHi: 'ऑफलाइन जम्मू मैप और रास्ता',
-      titleDogri: 'ऑफलाइन जम्मू नक्शा ते रास्ता',
-      titleEn: 'Offline Jammu Map',
-      subHi: 'बिना इंटरनेट लाइव GNSS लोकेशन और A* नेविगेशन',
-      subEn: 'PMTiles vector map, GNSS fix & turn-by-turn routing',
-      badge: `${poisCount} OSM POIs`,
-      color: 'bg-emerald-50 border-emerald-600 hover:bg-emerald-100',
-    },
-    {
-      tab: 'hospitals',
-      emoji: '🏥',
-      titleHi: 'नजदीकी अस्पताल और दवाखाना',
-      titleDogri: 'नेड़े दा हस्पताल ते दवाई',
-      titleEn: 'Nearby Hospitals',
-      subHi: '1 से 10 किमी के अस्पताल, क्लिनिक और मेडिकल स्टोर',
-      subEn: 'Distance-sorted hospitals, clinics & pharmacies offline',
-      badge: `${hospitalsCount} Medical`,
-      color: 'bg-rose-50 border-rose-500 hover:bg-rose-100',
-    },
-    {
-      tab: 'voice',
-      emoji: '🗣️',
-      titleHi: 'हिंदी और डोगरी आवाज़ कार्ड',
-      titleDogri: 'हिंदी ते डोगरी बोलचाल कार्ड',
-      titleEn: 'Hindi & Dogri Voice Helper',
-      subHi: 'बोलकर बात करें या ड्राइवर को बड़ा कार्ड दिखाएं',
-      subEn: 'Speak aloud & show fullscreen flashcards',
-      badge: 'Voice Cards',
-      color: 'bg-sky-50 border-sky-600 hover:bg-sky-100',
-    },
-    {
-      tab: 'sos',
-      emoji: '🆘',
-      titleHi: 'SOS, हेल्पलाइन और QR कार्ड',
-      titleDogri: 'SOS, हेल्पलाइन ते QR कार्ड',
-      titleEn: 'SOS & Emergency',
-      subHi: '112, 108, कटरा हेल्पलाइन और ऑफलाइन परिवार QR कार्ड',
-      subEn: 'Emergency numbers & local scannable QR card',
-      badge: 'Emergency',
-      color: 'bg-red-50 border-[#DC2626] hover:bg-red-100',
-    },
-  ];
 
   async function handleAsk(custom?: string) {
     const q = (custom ?? query).trim();
@@ -124,203 +78,365 @@ export function HomePage({
         // Fallback below
       }
     }
-    const local = localOfflineAssistant(q);
-    setAnswer(local);
+    setAnswer(localOfflineAssistant(q));
     setAsking(false);
   }
 
   return (
-    <div className="space-y-5">
-      {/* Offline Pack Callout */}
-      <section
-        className={`rounded-3xl p-5 border-2 shadow-lg ${
-          packValidated
-            ? 'bg-[#0F172A] text-white border-[#059669]'
-            : 'bg-[#0F172A] text-white border-[#D97706]'
-        }`}
-      >
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1.5 flex-1 min-w-[220px]">
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-black ${
-                packValidated ? 'bg-[#059669] text-white' : 'bg-[#D97706] text-[#0F172A]'
-              }`}
-            >
-              {packValidated ? <CheckCircle2 className="w-4 h-4" /> : <Download className="w-4 h-4" />}
-              <span>
-                {packValidated
-                  ? 'Jammu Offline Map & Routing Graph Validated'
-                  : 'Download Jammu Offline Pack Before Leaving Wi-Fi'}
-              </span>
-            </span>
-            <h1 className="text-xl sm:text-2xl font-black text-amber-300 leading-snug">
+    <div className="space-y-6">
+      {/* Welcoming Hero + Compact Current Location & Offline Pack Card */}
+      <section className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#17212B]">
               {language === 'en'
-                ? 'ZeroBar J&K — Offline Navigation & Survival'
-                : 'बिना सिम और बिना इंटरनेट जम्मू नेविगेशन व मदद'}
+                ? 'Explore Jammu & Kashmir'
+                : language === 'dogri'
+                  ? 'जम्मू ते कश्मीर दी सुरक्षित यात्रा'
+                  : 'जम्मू और कश्मीर में सुरक्षित यात्रा'}
             </h1>
-            {!easyMode && (
-              <p className="text-xs sm:text-sm text-slate-300">
-                Real OpenStreetMap Jammu vector maps (PMTiles), local A* turn-by-turn routing,
-                GNSS location, nearby hospitals, transit fares &amp; emergency QR.
-              </p>
-            )}
-          </div>
-
-          <div className="flex flex-wrap gap-2">
             <SpeakButton
               id="home-guide"
-              text="नमस्ते। सबसे पहले ऑफलाइन मैप डाउनलोड करें। इसके बाद बिना इंटरनेट जम्मू का नक्शा, रास्ता, नजदीकी अस्पताल, बस किराया और आपातकालीन मदद सब काम करेगा।"
+              text="नमस्ते। सबसे पहले ऑफलाइन मैप डाउनलोड करें। इसके बाद बिना इंटरनेट जम्मू और कश्मीर का नक्शा, रास्ता, नजदीकी अस्पताल, बस किराया और आपातकालीन मदद सब काम करेगा।"
               uiLang={language}
               easyMode={easyMode}
-              variant="amber"
+              variant="subtle"
             />
+          </div>
+          <p className="text-sm sm:text-base text-[#64748B]">
+            {language === 'en'
+              ? 'Your maps, local services and travel assistance in one place.'
+              : 'नक्शे, नजदीकी सेवाएं, किराया जानकारी और यात्री सहायता एक जगह।'}
+          </p>
+        </div>
+
+        {/* Compact Current Location + Offline Pack Status Card */}
+        <div className="rounded-2xl bg-white border border-slate-200 px-4 py-3 shadow-[0_1px_3px_rgba(23,33,43,0.05)] flex flex-wrap items-center justify-between gap-3 lg:min-w-[360px]">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#142A43] flex items-center justify-center shrink-0">
+              <LocateFixed className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] font-medium text-[#64748B]">
+                {gnssFix
+                  ? `GNSS Location • ±${gnssFix.accuracy}m`
+                  : gnssStatus === 'denied'
+                    ? 'Location permission needed'
+                    : 'Current GNSS Location'}
+              </p>
+              <p className="text-xs sm:text-sm font-semibold text-[#17212B] tabular-nums truncate">
+                {gnssFix
+                  ? `${gnssFix.lat.toFixed(4)}° N, ${gnssFix.lng.toFixed(4)}° E`
+                  : 'Tap Locate to detect coordinates'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onRequestGnss}
+              className="rounded-xl border border-slate-200 bg-[#F7F8FA] hover:bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-[#142A43] transition-colors"
+            >
+              {gnssFix ? 'Refresh' : 'Locate'}
+            </button>
             <button
               type="button"
               onClick={() => onNavigate('downloads')}
               data-testid="home-download-maps-btn"
-              className={`inline-flex items-center gap-2 rounded-2xl bg-white text-[#0F172A] font-black border-b-4 border-slate-300 px-4 active:scale-95 ${
-                easyMode ? 'min-h-[68px] text-base' : 'min-h-[46px] text-sm'
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
+                packValidated
+                  ? 'bg-emerald-50 text-[#16845B] border border-emerald-200 hover:bg-emerald-100'
+                  : 'bg-[#142A43] text-white hover:bg-[#1c395b]'
               }`}
             >
-              <Download className="w-4 h-4" />
-              <span>{language === 'en' ? 'Download Maps' : 'ऑफलाइन मैप डाउनलोड'}</span>
+              {packValidated ? (
+                <>
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>{language === 'en' ? 'Offline Ready' : 'मैप तैयार'}</span>
+                </>
+              ) : (
+                <>
+                  <Download className="w-3.5 h-3.5 text-amber-300" />
+                  <span>{language === 'en' ? 'Download Maps' : 'मैप डाउनलोड'}</span>
+                </>
+              )}
             </button>
           </div>
         </div>
       </section>
 
-      {/* 5 Primary Actions */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-        {primaryActions.map((act, idx) => (
-          <button
-            key={act.tab}
-            type="button"
-            onClick={() => onNavigate(act.tab)}
-            data-testid={`home-tile-${act.tab}`}
-            className={`group text-left rounded-3xl border-2 border-b-[6px] p-4 sm:p-5 transition active:scale-[0.98] shadow-sm flex items-center justify-between gap-3 ${
-              act.color
-            } ${idx === 0 ? 'sm:col-span-2' : ''} ${easyMode ? 'min-h-[96px]' : 'min-h-[80px]'}`}
-          >
-            <div className="flex items-center gap-3.5 min-w-0">
-              <span
-                className={`flex items-center justify-center rounded-2xl bg-white border border-slate-200 shadow-sm shrink-0 ${
-                  easyMode ? 'w-16 h-16 text-4xl' : 'w-14 h-14 text-3xl'
-                }`}
-              >
-                {act.emoji}
-              </span>
-              <div className="min-w-0">
-                <span className="inline-block text-[11px] font-black uppercase px-2 py-0.5 rounded-full bg-white border border-slate-300 text-[#0F172A]">
-                  {act.badge}
-                </span>
-                <h2 className={`font-black text-[#0F172A] mt-1 leading-tight ${easyMode ? 'text-xl' : 'text-lg'}`}>
-                  {language === 'en' ? act.titleEn : language === 'dogri' ? act.titleDogri : act.titleHi}
-                </h2>
-                {!easyMode && (
-                  <p className="text-xs sm:text-sm text-slate-700 font-medium mt-0.5">
-                    {language === 'en' ? act.subEn : act.subHi}
-                  </p>
-                )}
+      {/* Primary Asymmetric Dashboard Grid: Explore Maps prioritized + 4 Core Cards */}
+      <section aria-label="Primary Features" className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {/* 1. EXPLORE MAPS — Visually Prioritized Feature Card */}
+        <button
+          type="button"
+          onClick={() => onNavigate('maps')}
+          data-testid="home-tile-maps"
+          className={`group lg:col-span-5 text-left rounded-2xl bg-white border border-slate-200 hover:border-[#142A43]/30 p-5 shadow-[0_1px_3px_rgba(23,33,43,0.06)] hover:shadow-md transition-all flex flex-col justify-between gap-5 ${
+            easyMode ? 'min-h-[190px]' : 'min-h-[168px]'
+          }`}
+        >
+          <div className="space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="w-12 h-12 rounded-2xl bg-[#142A43] text-white flex items-center justify-center shrink-0">
+                <MapIcon className="w-6 h-6" />
               </div>
+              <span className="inline-flex items-center rounded-full bg-slate-100 text-[#142A43] px-2.5 py-1 text-xs font-semibold tabular-nums">
+                {poisCount.toLocaleString()} Places
+              </span>
             </div>
-            <ArrowRight className="w-6 h-6 text-[#0F172A] shrink-0 group-hover:translate-x-1 transition-transform" />
+
+            <div>
+              <h2 className={`font-bold text-[#17212B] ${easyMode ? 'text-xl' : 'text-lg sm:text-xl'}`}>
+                {language === 'en'
+                  ? 'Explore Maps'
+                  : language === 'dogri'
+                    ? 'जम्मू-कश्मीर नक्शा देखो'
+                    : 'मैप और रास्ता देखें'}
+              </h2>
+              <p className="text-sm text-[#64748B] mt-1">
+                {language === 'en'
+                  ? 'Street-level Jammu & Kashmir maps, live GNSS & local routing.'
+                  : 'बिना इंटरनेट गली-मोहल्लों के नक्शे, लोकेशन और रास्ता खोजें।'}
+              </p>
+            </div>
+          </div>
+
+          <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-sm font-semibold text-[#142A43]">
+            <span>{language === 'en' ? 'Open interactive map' : 'नक्शा खोलें'}</span>
+            <ArrowRight className="w-4 h-4 text-[#D97706] group-hover:translate-x-0.5 transition-transform" />
+          </div>
+        </button>
+
+        {/* Right 2x2 Grid for Remaining 4 Primary Cards */}
+        <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {/* 2. NEARBY HOSPITALS */}
+          <button
+            type="button"
+            onClick={() => onNavigate('hospitals')}
+            data-testid="home-tile-hospitals"
+            className={`group text-left rounded-2xl bg-white border border-slate-200 hover:border-slate-300 p-4 sm:p-5 shadow-[0_1px_3px_rgba(23,33,43,0.06)] hover:shadow-md transition-all flex flex-col justify-between gap-3 ${
+              easyMode ? 'min-h-[124px]' : 'min-h-[108px]'
+            }`}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="w-10 h-10 rounded-xl bg-red-50 text-[#DC4545] flex items-center justify-center shrink-0">
+                <Hospital className="w-5 h-5" />
+              </div>
+              <span className="text-xs font-medium text-[#64748B] tabular-nums">
+                {hospitalsCount} Medical
+              </span>
+            </div>
+            <div className="flex items-end justify-between gap-2">
+              <div>
+                <h2 className={`font-semibold text-[#17212B] ${easyMode ? 'text-lg' : 'text-base'}`}>
+                  {language === 'en' ? 'Nearby Hospitals' : 'नजदीकी अस्पताल'}
+                </h2>
+                <p className="text-xs sm:text-sm text-[#64748B] mt-0.5">
+                  {language === 'en'
+                    ? 'Distance-sorted hospitals & pharmacies'
+                    : 'दूरी के अनुसार अस्पताल व मेडिकल स्टोर'}
+                </p>
+              </div>
+              <ArrowRight className="w-4 h-4 text-[#64748B] shrink-0 group-hover:text-[#17212B]" />
+            </div>
           </button>
-        ))}
+
+          {/* 3. BUS & TAXI */}
+          <button
+            type="button"
+            onClick={() => onNavigate('transit')}
+            data-testid="home-tile-transit"
+            className={`group text-left rounded-2xl bg-white border border-slate-200 hover:border-slate-300 p-4 sm:p-5 shadow-[0_1px_3px_rgba(23,33,43,0.06)] hover:shadow-md transition-all flex flex-col justify-between gap-3 ${
+              easyMode ? 'min-h-[124px]' : 'min-h-[108px]'
+            }`}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="w-10 h-10 rounded-xl bg-amber-50 text-[#D97706] flex items-center justify-center shrink-0">
+                <Bus className="w-5 h-5" />
+              </div>
+              <span className="text-xs font-medium text-[#64748B] tabular-nums">
+                {stopsCount} Stops
+              </span>
+            </div>
+            <div className="flex items-end justify-between gap-2">
+              <div>
+                <h2 className={`font-semibold text-[#17212B] ${easyMode ? 'text-lg' : 'text-base'}`}>
+                  {language === 'en' ? 'Bus & Taxi' : 'बस और टैक्सी'}
+                </h2>
+                <p className="text-xs sm:text-sm text-[#64748B] mt-0.5">
+                  {language === 'en'
+                    ? 'E-Bus, Matador stands & fair fares'
+                    : 'ई-बस, मेटाडोर स्टॉप और सही किराया'}
+                </p>
+              </div>
+              <ArrowRight className="w-4 h-4 text-[#64748B] shrink-0 group-hover:text-[#17212B]" />
+            </div>
+          </button>
+
+          {/* 4. HOME CONNECT */}
+          <button
+            type="button"
+            onClick={() => onNavigate('home_connect')}
+            data-testid="home-tile-home-connect"
+            className={`group text-left rounded-2xl bg-white border border-slate-200 hover:border-slate-300 p-4 sm:p-5 shadow-[0_1px_3px_rgba(23,33,43,0.06)] hover:shadow-md transition-all flex flex-col justify-between gap-3 ${
+              easyMode ? 'min-h-[124px]' : 'min-h-[108px]'
+            }`}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-[#16845B] flex items-center justify-center shrink-0">
+                <HeartHandshake className="w-5 h-5" />
+              </div>
+              <span className="text-xs font-medium text-[#16845B]">Family Safety</span>
+            </div>
+            <div className="flex items-end justify-between gap-2">
+              <div>
+                <h2 className={`font-semibold text-[#17212B] ${easyMode ? 'text-lg' : 'text-base'}`}>
+                  {language === 'en' ? 'Home Connect' : 'होम कनेक्ट'}
+                </h2>
+                <p className="text-xs sm:text-sm text-[#64748B] mt-0.5">
+                  {language === 'en'
+                    ? 'Call Home, Share Location & Check-In'
+                    : 'परिवार को कॉल व लोकेशन साझा करें'}
+                </p>
+              </div>
+              <ArrowRight className="w-4 h-4 text-[#64748B] shrink-0 group-hover:text-[#17212B]" />
+            </div>
+          </button>
+
+          {/* 5. EMERGENCY SOS */}
+          <button
+            type="button"
+            onClick={() => onNavigate('sos')}
+            data-testid="home-tile-sos"
+            className={`group text-left rounded-2xl bg-white border border-red-200 hover:border-[#DC4545] p-4 sm:p-5 shadow-[0_1px_3px_rgba(23,33,43,0.06)] hover:shadow-md transition-all flex flex-col justify-between gap-3 ${
+              easyMode ? 'min-h-[124px]' : 'min-h-[108px]'
+            }`}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="w-10 h-10 rounded-xl bg-[#DC4545] text-white flex items-center justify-center shrink-0">
+                <ShieldAlert className="w-5 h-5" />
+              </div>
+              <span className="text-xs font-semibold text-[#DC4545]">ERSS 112</span>
+            </div>
+            <div className="flex items-end justify-between gap-2">
+              <div>
+                <h2 className={`font-semibold text-[#17212B] ${easyMode ? 'text-lg' : 'text-base'}`}>
+                  {language === 'en' ? 'Emergency SOS' : 'आपातकालीन SOS'}
+                </h2>
+                <p className="text-xs sm:text-sm text-[#64748B] mt-0.5">
+                  {language === 'en'
+                    ? '112 emergency dial, helplines & QR card'
+                    : '112 कॉल, हेल्पलाइन व ऑफलाइन QR कार्ड'}
+                </p>
+              </div>
+              <ArrowRight className="w-4 h-4 text-[#DC4545] shrink-0" />
+            </div>
+          </button>
+        </div>
       </section>
 
-      {/* Secondary Survival Tools: Home Connect, Connectivity & Katra Checklist */}
-      <section className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <button
-          type="button"
-          onClick={() => onNavigate('home_connect')}
-          data-testid="home-tile-home-connect"
-          className="rounded-3xl bg-amber-50 border-2 border-[#D97706] hover:bg-amber-100 p-4 flex items-center justify-between gap-3 shadow-sm active:scale-[0.98]"
-        >
-          <div className="flex items-center gap-3 text-left">
-            <span className="w-12 h-12 rounded-2xl bg-white border border-amber-300 flex items-center justify-center text-2xl">
-              👨‍👩‍👧
-            </span>
-            <div>
-              <h3 className="font-black text-base text-[#0F172A]">
-                {language === 'en' ? 'Home Connect Safety' : 'होम कनेक्ट (परिवार मदद)'}
-              </h3>
-              <p className="text-xs font-semibold text-slate-700">
-                Call Home, I&apos;m Safe &amp; 5 Trusted Contacts
-              </p>
+      {/* Secondary Travel Utilities Row */}
+      <section aria-label="Travel Toolkit" className="space-y-2.5">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+          {language === 'en' ? 'Offline Survival Toolkit' : 'ऑफलाइन यात्रा टूलकिट'}
+        </h2>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <button
+            type="button"
+            onClick={() => onNavigate('downloads')}
+            className="rounded-2xl bg-white border border-slate-200 hover:border-slate-300 p-3.5 text-left shadow-[0_1px_2px_rgba(23,33,43,0.04)] flex items-center gap-3 transition-colors"
+          >
+            <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#142A43] flex items-center justify-center shrink-0">
+              <Download className="w-4 h-4" />
             </div>
-          </div>
-          <ArrowRight className="w-5 h-5 text-[#0F172A] shrink-0" />
-        </button>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-[#17212B] truncate">
+                {language === 'en' ? 'Offline Maps' : 'ऑफलाइन मैप्स'}
+              </p>
+              <p className="text-xs text-[#64748B] truncate">J&amp;K &amp; Districts</p>
+            </div>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => onNavigate('connectivity')}
-          data-testid="home-tile-connectivity"
-          className="rounded-3xl bg-white border-2 border-slate-300 hover:border-[#D97706] p-4 flex items-center justify-between gap-3 shadow-sm active:scale-[0.98]"
-        >
-          <div className="flex items-center gap-3 text-left">
-            <span className="w-12 h-12 rounded-2xl bg-amber-100 flex items-center justify-center text-2xl">
-              📶
-            </span>
-            <div>
-              <h3 className="font-black text-base text-[#0F172A]">
-                {language === 'en' ? 'Postpaid SIM & Free Wi-Fi' : 'पोस्टपेड सिम और फ्री Wi-Fi'}
-              </h3>
-              <p className="text-xs font-semibold text-slate-600">
-                Jio, Airtel, BSNL, RailWire &amp; JKTDC TRC
-              </p>
+          <button
+            type="button"
+            onClick={() => onNavigate('voice')}
+            data-testid="home-tile-voice"
+            className="rounded-2xl bg-white border border-slate-200 hover:border-slate-300 p-3.5 text-left shadow-[0_1px_2px_rgba(23,33,43,0.04)] flex items-center gap-3 transition-colors"
+          >
+            <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#142A43] flex items-center justify-center shrink-0">
+              <MessageSquareQuote className="w-4 h-4" />
             </div>
-          </div>
-          <ArrowRight className="w-5 h-5 text-slate-600 shrink-0" />
-        </button>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-[#17212B] truncate">
+                {language === 'en' ? 'Hindi & Dogri' : 'हिंदी / डोगरी'}
+              </p>
+              <p className="text-xs text-[#64748B] truncate">Voice &amp; Driver Cards</p>
+            </div>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => onNavigate('checklist')}
-          data-testid="home-tile-checklist"
-          className="rounded-3xl bg-white border-2 border-slate-300 hover:border-[#059669] p-4 flex items-center justify-between gap-3 shadow-sm active:scale-[0.98]"
-        >
-          <div className="flex items-center gap-3 text-left">
-            <span className="w-12 h-12 rounded-2xl bg-purple-100 flex items-center justify-center text-2xl">
-              🎒
-            </span>
-            <div>
-              <h3 className="font-black text-base text-[#0F172A]">
-                {language === 'en' ? 'Katra & Travel Checklist' : 'कटरा यात्रा और कैश चेकलिस्ट'}
-              </h3>
-              <p className="text-xs font-semibold text-slate-600">
-                SIM rules, RFID Parchi &amp; Cash tips
-              </p>
+          <button
+            type="button"
+            onClick={() => onNavigate('connectivity')}
+            data-testid="home-tile-connectivity"
+            className="rounded-2xl bg-white border border-slate-200 hover:border-slate-300 p-3.5 text-left shadow-[0_1px_2px_rgba(23,33,43,0.04)] flex items-center gap-3 transition-colors"
+          >
+            <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#142A43] flex items-center justify-center shrink-0">
+              <Wifi className="w-4 h-4" />
             </div>
-          </div>
-          <ArrowRight className="w-5 h-5 text-slate-600 shrink-0" />
-        </button>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-[#17212B] truncate">
+                {language === 'en' ? 'SIM & Wi-Fi Hubs' : 'सिम और Wi-Fi'}
+              </p>
+              <p className="text-xs text-[#64748B] truncate">Jio, Airtel, RailWire</p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate('checklist')}
+            data-testid="home-tile-checklist"
+            className="rounded-2xl bg-white border border-slate-200 hover:border-slate-300 p-3.5 text-left shadow-[0_1px_2px_rgba(23,33,43,0.04)] flex items-center gap-3 transition-colors"
+          >
+            <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#142A43] flex items-center justify-center shrink-0">
+              <ClipboardCheck className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-[#17212B] truncate">
+                {language === 'en' ? 'Travel Checklist' : 'यात्रा चेकलिस्ट'}
+              </p>
+              <p className="text-xs text-[#64748B] truncate">Katra, SIM &amp; Cash</p>
+            </div>
+          </button>
+        </div>
       </section>
 
-      {/* Quick Helper */}
-      <section className="rounded-3xl bg-white border-2 border-slate-200 p-4 shadow-sm space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 font-black text-base text-[#0F172A]">
-            <Sparkles className="w-5 h-5 text-[#D97706]" />
-            <span>{language === 'en' ? 'Offline & Online Travel Assist' : 'त्वरित मदद (Offline / Online)'}</span>
+      {/* Clean Travel Assistance Card */}
+      <section className="rounded-2xl bg-white border border-slate-200 p-4 sm:p-5 shadow-[0_1px_3px_rgba(23,33,43,0.05)] space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <HelpCircle className="w-4 h-4 text-[#D97706]" />
+            <h2 className="text-sm sm:text-base font-semibold text-[#17212B]">
+              {language === 'en' ? 'Quick Travel Guidance' : 'त्वरित यात्रा सहायता'}
+            </h2>
           </div>
-          <span className="inline-flex items-center gap-1 text-[11px] font-bold rounded-full bg-slate-100 px-2.5 py-0.5 text-slate-700">
-            <ShieldCheck className="w-3.5 h-3.5 text-[#059669]" />
-            {isEffectiveOffline ? 'Local Offline Matcher' : 'Hybrid Assist'}
+          <span className="text-xs font-medium text-[#64748B]">
+            {isEffectiveOffline ? 'Offline Rule Matcher' : 'Instant Travel Help'}
           </span>
         </div>
 
         <div className="flex flex-wrap gap-2">
           {[
-            { q: 'How to find nearest hospital offline?', label: '🏥 Nearest Hospital' },
-            { q: 'Katra E-Bus fare?', label: '🛕 Katra Fare' },
-            { q: 'Prepaid SIM dead — Jio/Airtel store?', label: '📶 SIM Store' },
+            { q: 'How to find nearest hospital offline?', label: 'Nearest Hospital' },
+            { q: 'Katra E-Bus fare?', label: 'Katra Bus Fare' },
+            { q: 'Prepaid SIM dead — Jio/Airtel store?', label: 'Prepaid SIM Dead?' },
           ].map((c) => (
             <button
               key={c.q}
               type="button"
               onClick={() => handleAsk(c.q)}
-              className="rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-300 px-3 py-1.5 text-xs font-extrabold text-[#0F172A]"
+              className="rounded-full bg-[#F7F8FA] hover:bg-slate-100 border border-slate-200 px-3 py-1.5 text-xs font-medium text-[#17212B] transition-colors"
             >
               {c.label}
             </button>
@@ -335,40 +451,38 @@ export function HomePage({
             }}
             className="flex gap-2"
           >
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Ask about hospitals, Katra bus, SIM store, or offline maps..."
-              className="flex-1 rounded-2xl border-2 border-slate-300 px-3.5 py-2 text-sm font-medium focus:border-[#D97706] focus:outline-none"
-            />
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Ask about hospitals, Katra bus, SIM store, or offline maps..."
+                className="w-full rounded-xl border border-slate-200 bg-[#F7F8FA] focus:bg-white pl-9 pr-3 py-2 text-sm text-[#17212B] placeholder:text-[#64748B] focus:border-[#142A43] focus:outline-none"
+              />
+            </div>
             <button
               type="submit"
               disabled={asking}
-              className="inline-flex items-center gap-1.5 rounded-2xl bg-[#0F172A] text-white px-4 py-2 text-sm font-black"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#142A43] hover:bg-[#1e3a5f] text-white px-4 py-2 text-sm font-semibold transition-colors"
             >
-              <Send className="w-4 h-4" />
+              <Send className="w-3.5 h-3.5" />
               <span>{asking ? '...' : 'Ask'}</span>
             </button>
           </form>
         )}
 
         {answer && (
-          <div className="rounded-2xl bg-slate-50 border-2 border-amber-300 p-3.5 space-y-2.5">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="text-sm font-extrabold text-[#0F172A]">{answer.answer_hi}</p>
-                {!easyMode && <p className="text-xs text-slate-700 mt-1">{answer.answer_en}</p>}
-              </div>
-              <HelpCircle className="w-5 h-5 text-[#D97706] shrink-0" />
-            </div>
+          <div className="rounded-xl bg-[#F7F8FA] border border-slate-200 p-3.5 space-y-2.5">
+            <p className="text-sm font-medium text-[#17212B]">{answer.answer_hi}</p>
+            {!easyMode && <p className="text-xs text-[#64748B]">{answer.answer_en}</p>}
             <SpeakButton
               id="home-ai-ans"
               text={language === 'en' ? answer.answer_en : answer.answer_hi}
               speechLang={language === 'en' ? 'en-IN' : 'hi-IN'}
               uiLang={language}
               easyMode={easyMode}
-              variant="dark"
+              variant="subtle"
             />
           </div>
         )}

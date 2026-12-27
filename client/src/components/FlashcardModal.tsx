@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import { useEffect } from 'react';
 import type { FlashcardData, LanguageCode } from '../types';
 import { speakText, stopSpeaking } from '../utils/tts';
@@ -13,7 +13,6 @@ interface FlashcardModalProps {
 export function FlashcardModal({ data, uiLang, onClose }: FlashcardModalProps) {
   useEffect(() => {
     if (!data) return;
-    // Auto-speak when opened so illiterate users immediately hear & can show screen
     speakText('flashcard-modal', data.audioText, data.audioLang ?? 'hi-IN');
     return () => {
       stopSpeaking();
@@ -26,50 +25,50 @@ export function FlashcardModal({ data, uiLang, onClose }: FlashcardModalProps) {
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex flex-col justify-between bg-[#0F172A] text-white p-5 sm:p-8 overflow-y-auto"
+      className="fixed inset-0 z-50 flex flex-col justify-between bg-[#142A43] text-white p-5 sm:p-8 overflow-y-auto"
     >
-      <div className="flex items-center justify-between gap-3">
-        <span className="inline-flex items-center gap-2 rounded-full bg-amber-500 text-[#0F172A] px-4 py-1.5 text-sm font-black uppercase tracking-wide">
-          📱 {data.badge}
+      <div className="flex items-center justify-between gap-3 max-w-2xl w-full mx-auto">
+        <span className="inline-flex items-center rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200 px-3.5 py-1 text-xs font-semibold uppercase tracking-wide">
+          {data.badge}
         </span>
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex items-center gap-2 rounded-2xl bg-slate-800 hover:bg-slate-700 border-2 border-slate-600 px-5 py-3 text-base font-bold text-white active:scale-95"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 px-4 py-2 text-sm font-semibold text-white transition-colors"
         >
-          <X className="w-6 h-6" />
+          <X className="w-4 h-4" />
           <span>{uiLang === 'en' ? 'Close' : 'बंद करें'}</span>
         </button>
       </div>
 
-      <div className="my-auto py-6 flex flex-col items-center text-center max-w-2xl mx-auto gap-5">
-        <p className="text-3xl sm:text-5xl font-black leading-snug text-amber-300">
+      <div className="my-auto py-6 flex flex-col items-center text-center max-w-2xl w-full mx-auto gap-5">
+        <p className="text-3xl sm:text-5xl font-bold leading-snug text-white">
           {data.title_hi}
         </p>
 
         {data.title_dogri && (
-          <div className="w-full rounded-2xl bg-slate-800/90 border border-slate-700 px-5 py-4">
-            <p className="text-xs font-bold uppercase tracking-wider text-amber-400 mb-1">
+          <div className="w-full rounded-2xl bg-white/10 border border-white/15 px-5 py-4">
+            <p className="text-xs font-semibold uppercase tracking-wider text-amber-300 mb-1">
               डोगरी (Dogri)
             </p>
-            <p className="text-xl sm:text-2xl font-bold text-white leading-snug">
+            <p className="text-xl sm:text-2xl font-semibold text-white leading-snug">
               {data.title_dogri}
             </p>
           </div>
         )}
 
-        <p className="text-xl sm:text-2xl font-bold text-slate-200 leading-snug">
+        <p className="text-lg sm:text-2xl font-medium text-slate-200 leading-snug">
           {data.title_en}
         </p>
 
         {data.fareText && (
-          <div className="rounded-2xl bg-[#059669] text-white px-6 py-4 text-2xl sm:text-3xl font-black shadow-lg border-2 border-emerald-300">
+          <div className="rounded-2xl bg-[#16845B] text-white px-6 py-3.5 text-xl sm:text-2xl font-bold tabular-nums">
             {data.fareText}
           </div>
         )}
 
         {data.subtitle && (
-          <p className="text-base sm:text-lg text-slate-300 bg-slate-900/90 rounded-xl px-4 py-3 border border-slate-700">
+          <p className="text-sm sm:text-base text-slate-300 bg-white/5 rounded-xl px-4 py-2.5 border border-white/10">
             {data.subtitle}
           </p>
         )}
@@ -90,9 +89,10 @@ export function FlashcardModal({ data, uiLang, onClose }: FlashcardModalProps) {
         <button
           type="button"
           onClick={onClose}
-          className="min-h-[68px] px-6 py-3 rounded-2xl bg-white text-[#0F172A] font-black text-lg border-b-4 border-slate-300 active:scale-95"
+          className="min-h-[52px] inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-white text-[#142A43] font-semibold text-base hover:bg-slate-100 transition-colors"
         >
-          ✓ {uiLang === 'en' ? 'Done' : 'ठीक है / बंद करें'}
+          <Check className="w-4 h-4" />
+          <span>{uiLang === 'en' ? 'Done' : 'ठीक है'}</span>
         </button>
       </div>
     </div>

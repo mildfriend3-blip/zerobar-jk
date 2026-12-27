@@ -1,16 +1,25 @@
 import {
+  Bus,
   Car,
+  CarTaxiFront,
+  Clock,
   Compass,
   Footprints,
+  Fuel,
+  Hospital,
+  Info,
   Layers,
   List,
   LocateFixed,
   Map as MapIcon,
+  MapPin,
   Minus,
   Navigation,
   PhoneCall,
+  Pill,
   Plus,
   Search,
+  Shield,
   Volume2,
   X,
 } from 'lucide-react';
@@ -55,34 +64,26 @@ interface MapsPageProps {
   onGoToDownloads: () => void;
 }
 
-const FILTER_OPTIONS = [
-  { id: 'all', label: 'All', emoji: '📍' },
-  { id: 'hospital', label: 'Hospitals', emoji: '🏥' },
-  { id: 'pharmacy', label: 'Pharmacy', emoji: '💊' },
-  { id: 'transport', label: 'Transport', emoji: '🚌' },
-  { id: 'taxi_stand', label: 'Taxi', emoji: '🚕' },
-  { id: 'bus_stand', label: 'Bus Stand', emoji: '🚏' },
-  { id: 'ebus_stop', label: 'E-Bus', emoji: '⚡' },
-  { id: 'matador_stop', label: 'Matador', emoji: '🚐' },
-  { id: 'railway', label: 'Railway', emoji: '🚆' },
-  { id: 'airport', label: 'Airport', emoji: '✈️' },
-  { id: 'parking', label: 'Parking', emoji: '🅿️' },
-  { id: 'police', label: 'Police', emoji: '🚓' },
-  { id: 'fire_station', label: 'Fire', emoji: '🚒' },
-  { id: 'govt_office', label: 'Govt Office', emoji: '🏛️' },
-  { id: 'post_office', label: 'Post Office', emoji: '📮' },
-  { id: 'atm_bank', label: 'Banks/ATMs', emoji: '🏧' },
-  { id: 'toilets', label: 'Toilets', emoji: '🚻' },
-  { id: 'fuel', label: 'Petrol', emoji: '⛽' },
-  { id: 'restaurant', label: 'Food', emoji: '🍽️' },
-  { id: 'hotel', label: 'Hotels', emoji: '🏨' },
-  { id: 'shop', label: 'Shops/Market', emoji: '🛍️' },
-  { id: 'education', label: 'Schools/Colleges', emoji: '🎓' },
-  { id: 'religious', label: 'Religious', emoji: '🛕' },
-  { id: 'tourist_info', label: 'Tourist', emoji: 'ℹ️' },
+const PRIMARY_FILTERS = [
+  { id: 'all', label: 'All', Icon: MapPin },
+  { id: 'hospital', label: 'Hospitals', Icon: Hospital },
+  { id: 'transport', label: 'Transport', Icon: Bus },
+  { id: 'taxi_stand', label: 'Taxi', Icon: CarTaxiFront },
+  { id: 'bus_stand', label: 'Bus', Icon: Bus },
+  { id: 'pharmacy', label: 'Pharmacy', Icon: Pill },
+  { id: 'police', label: 'Police', Icon: Shield },
+  { id: 'fuel', label: 'Petrol', Icon: Fuel },
 ] as const;
 
-const JAMMU_DEFAULT_CENTER: [number, number] = [74.857, 32.7266];
+const SECONDARY_FILTERS = [
+  { id: 'ebus_stop', label: 'E-Bus' },
+  { id: 'matador_stop', label: 'Matador' },
+  { id: 'railway', label: 'Railway' },
+  { id: 'airport', label: 'Airport' },
+  { id: 'atm_bank', label: 'Banks / ATMs' },
+  { id: 'govt_office', label: 'Govt Office' },
+  { id: 'tourist_info', label: 'Tourist Info' },
+] as const;
 
 const JK_QUICK_JUMPS = [
   { id: 'all-jk', label: 'All J&K', center: [75.15, 33.55] as [number, number], zoom: 7.2 },
@@ -91,19 +92,17 @@ const JK_QUICK_JUMPS = [
   { id: 'katra', label: 'Katra', center: [74.9319, 32.9915] as [number, number], zoom: 14.5 },
   { id: 'samba', label: 'Samba', center: [75.118, 32.562] as [number, number], zoom: 14 },
   { id: 'baramulla', label: 'Baramulla', center: [74.3436, 34.209] as [number, number], zoom: 14 },
-  { id: 'udhampur', label: 'Udhampur', center: [75.1416, 32.916] as [number, number], zoom: 14 },
-  { id: 'anantnag', label: 'Anantnag', center: [75.1489, 33.7311] as [number, number], zoom: 14 },
 ] as const;
 
-const NEAREST_QUICK_TARGETS = [
-  { filter: 'hospital', label: 'Nearest Hospital', emoji: '🏥' },
-  { filter: 'pharmacy', label: 'Nearest Pharmacy', emoji: '💊' },
-  { filter: 'police', label: 'Nearest Police', emoji: '🚓' },
-  { filter: 'bus_stand', label: 'Nearest Bus Stop', emoji: '🚏' },
-  { filter: 'taxi_stand', label: 'Nearest Taxi Stand', emoji: '🚕' },
-  { filter: 'fuel', label: 'Nearest Petrol', emoji: '⛽' },
-  { filter: 'railway', label: 'Nearest Railway', emoji: '🚆' },
+const POPULAR_PLACES = [
+  { name: 'Jammu Tawi Railway Station', category: 'Railway Station', lat: 32.7069, lng: 74.8808 },
+  { name: 'Residency Road, Srinagar', category: 'City Center', lat: 34.0736, lng: 74.8058 },
+  { name: 'Katra Vaishno Devi Base', category: 'Pilgrimage', lat: 32.9915, lng: 74.9319 },
+  { name: 'GMC Hospital Jammu', category: 'Hospital', lat: 32.7364, lng: 74.8543 },
 ] as const;
+
+const JAMMU_DEFAULT_CENTER: [number, number] = [74.857, 32.7266];
+const RECENT_SEARCH_STORAGE_KEY = 'zerobar_recent_searches';
 
 function buildAccuracyCircleGeoJson(lat: number, lng: number, radiusMeters: number) {
   const coords: Array<[number, number]> = [];
@@ -127,6 +126,19 @@ function buildAccuracyCircleGeoJson(lat: number, lng: number, radiusMeters: numb
       },
     ],
   };
+}
+
+function CandidateIcon({ kind, category }: { kind: SearchCandidate['kind']; category: string }) {
+  if (kind === 'hospital' || category === 'pharmacy') {
+    return <Hospital className="w-4 h-4 text-[#DC4545] shrink-0" />;
+  }
+  if (kind === 'transit_stop' || category === 'bus_stand' || category === 'taxi_stand') {
+    return <Bus className="w-4 h-4 text-[#D97706] shrink-0" />;
+  }
+  if (category === 'police' || category === 'fire_station') {
+    return <Shield className="w-4 h-4 text-[#142A43] shrink-0" />;
+  }
+  return <MapPin className="w-4 h-4 text-[#16845B] shrink-0" />;
 }
 
 export function MapsPage({
@@ -154,10 +166,22 @@ export function MapsPage({
 
   const [viewMode, setViewMode] = useState<'map' | 'list'>('map');
   const [activeFilter, setActiveFilter] = useState<string>('all');
+  const [showMoreFilters, setShowMoreFilters] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
+  const [recentSearches, setRecentSearches] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(RECENT_SEARCH_STORAGE_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
   const [followUser, setFollowUser] = useState(false);
   const [mapReady, setMapReady] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
+  const [showLayerMenu, setShowLayerMenu] = useState(false);
+  const [showLegend, setShowLegend] = useState(false);
   const [selectedFeature, setSelectedFeature] = useState<{
     id: string;
     name: string;
@@ -175,7 +199,6 @@ export function MapsPage({
   } | null>(null);
 
   const [activeRegionId, setActiveRegionId] = useState<string>('composite-jk');
-  const [showLayerMenu, setShowLayerMenu] = useState(false);
 
   const [navMode, setNavMode] = useState<'vehicle' | 'pedestrian'>('vehicle');
   const [activeRoute, setActiveRoute] = useState<NavigationRouteResult | null>(null);
@@ -184,6 +207,9 @@ export function MapsPage({
   const [routingBusy, setRoutingBusy] = useState(false);
   const [isNavigating, setIsNavigating] = useState(false);
 
+  const refLat = gnssFix?.lat ?? JAMMU_DEFAULT_CENTER[1];
+  const refLng = gnssFix?.lng ?? JAMMU_DEFAULT_CENTER[0];
+
   const searchCandidates = useMemo(
     () => buildSearchCandidates({ streets, pois, hospitals, transitStops }),
     [streets, pois, hospitals, transitStops]
@@ -191,8 +217,26 @@ export function MapsPage({
 
   const fuzzyResults = useMemo(() => {
     if (!searchTerm.trim()) return [];
-    return fuzzySearchOffline(searchCandidates, searchTerm, 15);
-  }, [searchCandidates, searchTerm]);
+    return fuzzySearchOffline(searchCandidates, searchTerm, 15).map((item) => ({
+      ...item,
+      distKm: haversineMeters(refLat, refLng, item.lat, item.lng) / 1000,
+    }));
+  }, [searchCandidates, searchTerm, refLat, refLng]);
+
+  const nearbySuggestions = useMemo(() => {
+    return hospitals
+      .slice(0, 60)
+      .map((h) => ({
+        id: h.id,
+        name: h.hospital_name,
+        category: 'Hospital',
+        lat: h.latitude,
+        lng: h.longitude,
+        distKm: haversineMeters(refLat, refLng, h.latitude, h.longitude) / 1000,
+      }))
+      .sort((a, b) => a.distKm - b.distKm)
+      .slice(0, 3);
+  }, [hospitals, refLat, refLng]);
 
   const unifiedMarkers = useMemo(() => {
     const map = new Map<string, any>();
@@ -282,14 +326,12 @@ export function MapsPage({
           ...m,
           color:
             m.category === 'hospital' || m.category === 'pharmacy'
-              ? '#DC2626'
+              ? '#DC4545'
               : m.category === 'transport' || m.category === 'railway' || m.category === 'airport'
                 ? '#D97706'
                 : m.category === 'police' || m.category === 'fire_station' || m.category === 'govt_office'
-                  ? '#1D4ED8'
-                  : m.category === 'restaurant' || m.category === 'hotel' || m.category === 'shop'
-                    ? '#7C3AED'
-                    : '#059669',
+                  ? '#142A43'
+                  : '#16845B',
         },
         geometry: {
           type: 'Point' as const,
@@ -338,10 +380,10 @@ export function MapsPage({
           source: 'zerobar-pois',
           filter: ['has', 'point_count'],
           paint: {
-            'circle-color': '#0F172A',
-            'circle-radius': ['step', ['get', 'point_count'], 16, 15, 22, 50, 28],
-            'circle-stroke-width': 3,
-            'circle-stroke-color': '#D97706',
+            'circle-color': '#142A43',
+            'circle-radius': ['step', ['get', 'point_count'], 15, 15, 20, 50, 25],
+            'circle-stroke-width': 2.5,
+            'circle-stroke-color': '#FFFFFF',
           },
         });
 
@@ -353,10 +395,10 @@ export function MapsPage({
           layout: {
             'text-field': ['get', 'point_count_abbreviated'],
             'text-font': ['Noto Sans Medium'],
-            'text-size': 12,
+            'text-size': 11.5,
           },
           paint: {
-            'text-color': '#FDE047',
+            'text-color': '#FFFFFF',
           },
         });
 
@@ -367,8 +409,8 @@ export function MapsPage({
           filter: ['!', ['has', 'point_count']],
           paint: {
             'circle-color': ['get', 'color'],
-            'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 6, 16, 9],
-            'circle-stroke-width': 2.5,
+            'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 5.5, 16, 8.5],
+            'circle-stroke-width': 2,
             'circle-stroke-color': '#FFFFFF',
           },
         });
@@ -388,7 +430,7 @@ export function MapsPage({
             'text-optional': true,
           },
           paint: {
-            'text-color': '#0F172A',
+            'text-color': '#17212B',
             'text-halo-color': '#FFFFFF',
             'text-halo-width': 1.5,
           },
@@ -402,7 +444,7 @@ export function MapsPage({
           id: 'gnss-accuracy-fill',
           type: 'fill',
           source: 'gnss-accuracy',
-          paint: { 'fill-color': '#2563EB', 'fill-opacity': 0.16 },
+          paint: { 'fill-color': '#2563EB', 'fill-opacity': 0.14 },
         });
         map.addLayer({
           id: 'gnss-accuracy-ring',
@@ -420,14 +462,14 @@ export function MapsPage({
           type: 'line',
           source: 'active-route',
           layout: { 'line-cap': 'round', 'line-join': 'round' },
-          paint: { 'line-color': '#0F172A', 'line-width': 8 },
+          paint: { 'line-color': '#142A43', 'line-width': 7.5 },
         });
         map.addLayer({
           id: 'active-route-line',
           type: 'line',
           source: 'active-route',
           layout: { 'line-cap': 'round', 'line-join': 'round' },
-          paint: { 'line-color': '#059669', 'line-width': 4.5 },
+          paint: { 'line-color': '#16845B', 'line-width': 4.5 },
         });
 
         map.on('click', 'poi-clusters', async (e) => {
@@ -445,19 +487,23 @@ export function MapsPage({
           const feat = e.features?.[0];
           if (!feat) return;
           const props = feat.properties as any;
+          const lat = Number(props.lat);
+          const lng = Number(props.lng);
+          setShowDetails(false);
           setSelectedFeature({
             id: props.id,
             name: props.name,
             name_hi: props.name_hi,
             category: props.category,
             subcategory: props.subcategory,
-            lat: Number(props.lat),
-            lng: Number(props.lng),
+            lat,
+            lng,
             address: props.address,
             phone: props.phone,
             opening_hours: props.opening_hours,
             source: props.source,
             verification_status: props.verification_status,
+            distance_m: haversineMeters(refLat, refLng, lat, lng),
           });
         });
 
@@ -501,7 +547,7 @@ export function MapsPage({
     if (!userMarkerRef.current) {
       const el = document.createElement('div');
       el.className =
-        'w-5 h-5 rounded-full bg-blue-600 border-4 border-white shadow-lg ring-4 ring-blue-500/30';
+        'w-4 h-4 rounded-full bg-blue-600 border-[3px] border-white shadow-md ring-4 ring-blue-500/25';
       userMarkerRef.current = new maplibregl.Marker({ element: el })
         .setLngLat([gnssFix.lng, gnssFix.lat])
         .addTo(map);
@@ -594,8 +640,22 @@ export function MapsPage({
     }
   }, [isNavigating, gnssFix, activeRoute, navTarget, navMode, routingBusy, computeRouteTo]);
 
-  function handleSelectSearchCandidate(item: SearchCandidate) {
+  function rememberRecentSearch(term: string) {
+    const clean = term.trim();
+    if (!clean) return;
+    const updated = [clean, ...recentSearches.filter((r) => r !== clean)].slice(0, 5);
+    setRecentSearches(updated);
+    try {
+      localStorage.setItem(RECENT_SEARCH_STORAGE_KEY, JSON.stringify(updated));
+    } catch {
+      // Ignore storage failures
+    }
+  }
+
+  function handleSelectSearchCandidate(item: SearchCandidate & { distKm?: number }) {
+    rememberRecentSearch(item.name);
     setSearchFocused(false);
+    setShowDetails(false);
     setSelectedFeature({
       id: item.id,
       name: item.name,
@@ -609,9 +669,29 @@ export function MapsPage({
       opening_hours: null,
       source: item.source,
       verification_status: item.verification_status || 'osm_sourced',
+      distance_m: haversineMeters(refLat, refLng, item.lat, item.lng),
     });
     setViewMode('map');
-    mapRef.current?.easeTo({ center: [item.lng, item.lat], zoom: 16.5 });
+    mapRef.current?.easeTo({ center: [item.lng, item.lat], zoom: 16 });
+  }
+
+  function handleSelectPopular(p: { name: string; category: string; lat: number; lng: number }) {
+    rememberRecentSearch(p.name);
+    setSearchFocused(false);
+    setShowDetails(false);
+    setSelectedFeature({
+      id: `pop-${p.name}`,
+      name: p.name,
+      category: p.category,
+      lat: p.lat,
+      lng: p.lng,
+      address: p.category,
+      source: 'OpenStreetMap',
+      verification_status: 'osm_sourced',
+      distance_m: haversineMeters(refLat, refLng, p.lat, p.lng),
+    });
+    setViewMode('map');
+    mapRef.current?.easeTo({ center: [p.lng, p.lat], zoom: 15 });
   }
 
   function handleStartNavigation() {
@@ -625,12 +705,11 @@ export function MapsPage({
   }
 
   function handleFindNearest(categoryFilter: string) {
-    const refLat = gnssFix?.lat ?? JAMMU_DEFAULT_CENTER[1];
-    const refLng = gnssFix?.lng ?? JAMMU_DEFAULT_CENTER[0];
-
     const matching = unifiedMarkers.filter((m) => {
       if (categoryFilter === 'bus_stand') {
-        return m.subcategory === 'bus_stand' || m.subcategory === 'ebus_stop' || m.category === 'transport';
+        return (
+          m.subcategory === 'bus_stand' || m.subcategory === 'ebus_stop' || m.category === 'transport'
+        );
       }
       return m.category === categoryFilter || m.subcategory === categoryFilter;
     });
@@ -648,504 +727,755 @@ export function MapsPage({
     }
 
     setActiveFilter(categoryFilter);
+    setShowDetails(false);
     setSelectedFeature({ ...best, distance_m: bestDist });
     setViewMode('map');
     mapRef.current?.easeTo({ center: [best.lng, best.lat], zoom: 15.5 });
   }
 
-  return (
-    <div className="space-y-3">
-      {/* Top Map Search & Filters Bar */}
-      <div className="rounded-3xl bg-white border-2 border-slate-200 p-3 shadow-sm space-y-2.5 relative">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative flex-1 min-w-[180px]">
-            <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchTerm}
-              onFocus={() => setSearchFocused(true)}
-              onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
-              onChange={(e) => {
-                setSearchTerm(e.target.value);
-                setSearchFocused(true);
-              }}
-              data-testid="map-search-input"
-              placeholder="Search streets, localities, hospitals, bus/taxi stands..."
-              className="w-full rounded-2xl border-2 border-slate-300 pl-9 pr-8 py-2 text-sm font-medium focus:border-[#D97706] focus:outline-none"
-            />
-            {searchTerm && (
-              <button
-                type="button"
-                onClick={() => setSearchTerm('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
-              >
-                <X className="w-4 h-4" />
-              </button>
+  const mapStatusLabel = packValidated
+    ? 'Using Saved J&K Maps'
+    : isEffectiveOffline
+      ? 'Base Overview (z5–9)'
+      : 'Online Map Preview';
+
+  const selectedSheetContent = selectedFeature && (
+    <section
+      data-testid="selected-poi-sheet"
+      className="rounded-2xl bg-white border border-slate-200 p-4 shadow-md space-y-3"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-[11px] font-semibold uppercase px-2 py-0.5 rounded-md bg-slate-100 text-[#142A43]">
+              {(selectedFeature.subcategory || selectedFeature.category).replace(/_/g, ' ')}
+            </span>
+            {typeof selectedFeature.distance_m === 'number' && (
+              <span className="text-xs font-semibold text-[#16845B] tabular-nums">
+                {(selectedFeature.distance_m / 1000).toFixed(2)} km away
+              </span>
             )}
           </div>
-
-          <div className="inline-flex rounded-2xl bg-slate-100 p-1 border border-slate-300">
-            <button
-              type="button"
-              onClick={() => setViewMode('map')}
-              className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-black ${
-                viewMode === 'map' ? 'bg-[#0F172A] text-amber-300' : 'text-slate-700'
-              }`}
-            >
-              <MapIcon className="w-3.5 h-3.5" />
-              <span>Map</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('list')}
-              data-testid="map-list-toggle"
-              className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-black ${
-                viewMode === 'list' ? 'bg-[#0F172A] text-amber-300' : 'text-slate-700'
-              }`}
-            >
-              <List className="w-3.5 h-3.5" />
-              <span>List ({filteredMarkers.length})</span>
-            </button>
-          </div>
+          <h2 className="text-base sm:text-lg font-bold text-[#17212B] mt-1 leading-snug">
+            {selectedFeature.name}
+          </h2>
+          <p className="text-xs text-[#64748B] mt-0.5">
+            {selectedFeature.address ||
+              `${selectedFeature.lat.toFixed(5)}, ${selectedFeature.lng.toFixed(5)}`}
+          </p>
         </div>
+        <button
+          type="button"
+          onClick={() => setSelectedFeature(null)}
+          aria-label="Close place details"
+          className="rounded-lg bg-slate-100 hover:bg-slate-200 p-1.5 text-[#64748B] shrink-0"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
 
-        {/* Offline Fuzzy Street & POI Geocoding Results Dropdown */}
-        {searchFocused && fuzzyResults.length > 0 && (
-          <div
-            data-testid="fuzzy-search-results"
-            className="absolute left-3 right-3 top-14 z-30 rounded-2xl bg-white border-2 border-[#0F172A] shadow-2xl max-h-64 overflow-y-auto divide-y divide-slate-100"
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={routingBusy}
+          onClick={() =>
+            computeRouteTo(
+              { name: selectedFeature.name, lat: selectedFeature.lat, lng: selectedFeature.lng },
+              navMode
+            )
+          }
+          className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#142A43] hover:bg-[#1e3a5f] text-white px-4 py-2 text-xs sm:text-sm font-semibold transition-colors"
+        >
+          <Navigation className="w-4 h-4 text-[#D97706]" />
+          <span>{routingBusy ? 'Calculating...' : 'Navigate'}</span>
+        </button>
+
+        <button
+          type="button"
+          disabled={routingBusy}
+          onClick={() =>
+            computeRouteTo(
+              { name: selectedFeature.name, lat: selectedFeature.lat, lng: selectedFeature.lng },
+              'pedestrian'
+            )
+          }
+          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[#16845B] px-3 py-2 text-xs font-semibold hover:bg-emerald-100"
+        >
+          <Footprints className="w-3.5 h-3.5" />
+          <span>Walk</span>
+        </button>
+
+        {selectedFeature.phone && (
+          <a
+            href={`tel:${selectedFeature.phone.replace(/[^+\d]/g, '')}`}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-slate-200 text-[#17212B] px-3 py-2 text-xs font-semibold hover:bg-slate-50"
           >
-            {fuzzyResults.map((res) => (
-              <button
-                key={`${res.kind}-${res.id}`}
-                type="button"
-                onMouseDown={() => handleSelectSearchCandidate(res)}
-                className="w-full text-left px-3.5 py-2.5 hover:bg-amber-50 flex items-center justify-between gap-2"
-              >
-                <div className="min-w-0">
-                  <p className="text-xs sm:text-sm font-black text-[#0F172A] truncate">
-                    {res.kind === 'street' ? '🛣️ ' : res.kind === 'hospital' ? '🏥 ' : res.kind === 'transit_stop' ? '🚏 ' : '📍 '}
-                    {res.name}
-                  </p>
-                  <p className="text-[11px] font-semibold text-slate-600 truncate">
-                    {res.subtitle}
-                  </p>
-                </div>
-                <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 shrink-0">
-                  {res.kind}
-                </span>
-              </button>
-            ))}
-          </div>
+            <PhoneCall className="w-3.5 h-3.5 text-[#16845B]" />
+            <span className="tabular-nums">{selectedFeature.phone}</span>
+          </a>
         )}
 
-        {/* Icon-based Category Filters */}
-        <div className="flex gap-1.5 overflow-x-auto pb-1">
-          {FILTER_OPTIONS.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => setActiveFilter(f.id)}
-              className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-black whitespace-nowrap ${
-                activeFilter === f.id
-                  ? 'bg-[#0F172A] text-amber-300 border-[#D97706]'
-                  : 'bg-[#FAF9F6] text-slate-800 border-slate-300'
-              }`}
-            >
-              <span>{f.emoji}</span>
-              <span>{f.label}</span>
-            </button>
-          ))}
-        </div>
+        <button
+          type="button"
+          onClick={() => setShowDetails(!showDetails)}
+          className="inline-flex items-center gap-1 rounded-xl bg-[#F7F8FA] border border-slate-200 text-[#64748B] px-3 py-2 text-xs font-medium hover:text-[#17212B]"
+        >
+          <Info className="w-3.5 h-3.5" />
+          <span>{showDetails ? 'Hide' : 'Details'}</span>
+        </button>
+      </div>
 
-        {!packValidated && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-amber-50 border border-amber-300 px-3 py-2 text-xs font-bold text-amber-950">
+      {showDetails && (
+        <div className="pt-2.5 border-t border-slate-100 space-y-2 text-xs text-[#64748B]">
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
             <span>
-              Complete J&amp;K Street Pack not downloaded yet.{' '}
-              {isEffectiveOffline
-                ? 'Using bundled J&K UT Overview (z5–9) offline.'
-                : 'Using online tiles — download Complete J&K Pack for street-level Airplane Mode navigation.'}
+              <strong className="text-[#17212B]">Source:</strong> {selectedFeature.source}
             </span>
-            <button
-              type="button"
-              onClick={onGoToDownloads}
-              className="rounded-xl bg-[#D97706] text-white px-3 py-1 font-black"
-            >
-              Download Complete J&amp;K
-            </button>
+            <span>
+              <strong className="text-[#17212B]">Status:</strong>{' '}
+              {selectedFeature.verification_status.replace(/_/g, ' ')}
+            </span>
+            {selectedFeature.opening_hours && (
+              <span>
+                <strong className="text-[#17212B]">Hours:</strong> {selectedFeature.opening_hours}
+              </span>
+            )}
           </div>
-        )}
-
-        {/* Quick Division & City Jump Pills + Nearest Emergency Shortcuts */}
-        <div className="flex gap-1.5 overflow-x-auto pb-0.5">
-          {JK_QUICK_JUMPS.map((j) => (
-            <button
-              key={j.id}
-              type="button"
-              data-testid={`jump-${j.id}`}
-              onClick={() => {
-                setViewMode('map');
-                setFollowUser(false);
-                mapRef.current?.easeTo({ center: j.center, zoom: j.zoom });
-              }}
-              className="rounded-xl bg-slate-100 hover:bg-amber-100 border border-slate-300 px-2.5 py-1 text-[11px] font-black text-[#0F172A] whitespace-nowrap"
-            >
-              📍 {j.label}
-            </button>
-          ))}
+          <SpeakButton
+            id={`poi-spk-${selectedFeature.id}`}
+            text={`${selectedFeature.name}। ${selectedFeature.address || ''}`}
+            uiLang={language}
+            easyMode={easyMode}
+            variant="subtle"
+          />
         </div>
+      )}
+    </section>
+  );
 
-        <div className="flex gap-1.5 overflow-x-auto pb-0.5">
-          {NEAREST_QUICK_TARGETS.map((n) => (
-            <button
-              key={n.filter}
-              type="button"
-              data-testid={`nearest-${n.filter}`}
-              onClick={() => handleFindNearest(n.filter)}
-              className="rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 px-2.5 py-1 text-[11px] font-black text-[#065F46] whitespace-nowrap"
-            >
-              {n.emoji} {n.label}
-            </button>
-          ))}
+  const navigationCardContent = activeRoute && navTarget && (
+    <section
+      data-testid="navigation-panel"
+      className="rounded-2xl bg-white border border-slate-200 p-4 shadow-md space-y-3"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase text-[#16845B]">
+            Offline A* Route ({activeRoute.mode}) • No Live Traffic Offline
+          </span>
+          <h2 className="text-base sm:text-lg font-bold text-[#17212B] leading-snug mt-0.5">
+            {navTarget.name}
+          </h2>
+          <p className="text-sm font-semibold text-[#142A43] tabular-nums">
+            {(activeRoute.total_distance_m / 1000).toFixed(2)} km • ~
+            {activeRoute.estimated_duration_mins} mins
+          </p>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              const nextMode = navMode === 'vehicle' ? 'pedestrian' : 'vehicle';
+              setNavMode(nextMode);
+              computeRouteTo(navTarget, nextMode);
+            }}
+            className="inline-flex items-center gap-1 rounded-xl bg-[#F7F8FA] border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-[#142A43]"
+          >
+            {navMode === 'vehicle' ? <Footprints className="w-3.5 h-3.5" /> : <Car className="w-3.5 h-3.5" />}
+            <span>{navMode === 'vehicle' ? 'Walk' : 'Drive'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveRoute(null);
+              setIsNavigating(false);
+            }}
+            aria-label="Close route"
+            className="rounded-xl bg-slate-100 p-1.5 text-[#64748B]"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
       </div>
 
-      {/* Main Map or List View */}
-      {viewMode === 'map' ? (
-        <div className="relative rounded-3xl overflow-hidden border-2 border-[#0F172A] shadow-lg bg-[#F3EFE6] h-[56vh] min-h-[390px]">
-          <div ref={mapContainerRef} data-testid="maplibre-container" className="w-full h-full" />
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={handleStartNavigation}
+          className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#16845B] hover:bg-[#126b4a] text-white px-4 py-2 text-xs sm:text-sm font-semibold"
+        >
+          <Navigation className="w-4 h-4" />
+          <span>{isNavigating ? 'Live GNSS Tracking ON' : 'Start Navigation'}</span>
+        </button>
+        {activeRoute.instructions[0] && (
+          <button
+            type="button"
+            onClick={() =>
+              speakText(
+                'nav-step-0',
+                language === 'en'
+                  ? activeRoute.instructions[0].instruction_en
+                  : activeRoute.instructions[0].instruction_hi,
+                language === 'en' ? 'en-IN' : 'hi-IN'
+              )
+            }
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#D97706] text-white px-3.5 py-2 text-xs sm:text-sm font-semibold"
+          >
+            <Volume2 className="w-4 h-4" />
+            <span>Speak</span>
+          </button>
+        )}
+      </div>
 
-          {/* Floating Map Controls */}
-          <div className="absolute right-3 top-3 flex flex-col gap-2 z-10">
-            <button
-              type="button"
-              onClick={() => {
-                onRequestGnss();
-                setFollowUser(true);
-                if (gnssFix && mapRef.current) {
-                  mapRef.current.easeTo({ center: [gnssFix.lng, gnssFix.lat], zoom: 16 });
-                }
-              }}
-              title="Current GNSS Location"
-              data-testid="gnss-locate-btn"
-              className={`w-11 h-11 rounded-2xl border-2 shadow-md flex items-center justify-center ${
-                followUser
-                  ? 'bg-blue-600 text-white border-white'
-                  : 'bg-white text-[#0F172A] border-slate-300'
-              }`}
-            >
-              <LocateFixed className="w-5 h-5" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => mapRef.current?.resetNorth()}
-              title="Reset Compass North"
-              className="w-11 h-11 rounded-2xl bg-white text-[#0F172A] border-2 border-slate-300 shadow-md flex items-center justify-center"
-            >
-              <Compass className="w-5 h-5" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => mapRef.current?.zoomIn()}
-              title="Zoom In"
-              className="w-11 h-11 rounded-2xl bg-white text-[#0F172A] border-2 border-slate-300 shadow-md flex items-center justify-center"
-            >
-              <Plus className="w-5 h-5" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => mapRef.current?.zoomOut()}
-              title="Zoom Out"
-              className="w-11 h-11 rounded-2xl bg-white text-[#0F172A] border-2 border-slate-300 shadow-md flex items-center justify-center"
-            >
-              <Minus className="w-5 h-5" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowLayerMenu(!showLayerMenu)}
-              title="Select Offline Region Layer"
-              className="w-11 h-11 rounded-2xl bg-white text-[#0F172A] border-2 border-slate-300 shadow-md flex items-center justify-center"
-            >
-              <Layers className="w-5 h-5" />
-            </button>
-          </div>
-
-          {showLayerMenu && (
-            <div className="absolute right-16 top-3 z-20 w-64 rounded-2xl bg-white border-2 border-[#0F172A] p-3 shadow-xl space-y-2">
-              <p className="text-xs font-black text-[#0F172A]">PMTiles Vector Source</p>
-              <select
-                value={activeRegionId}
-                onChange={(e) => {
-                  setActiveRegionId(e.target.value);
-                  setShowLayerMenu(false);
-                }}
-                className="w-full rounded-xl border border-slate-300 px-2.5 py-1.5 text-xs font-bold"
-              >
-                <option value="composite-jk">
-                  Complete J&amp;K (Auto Multi-Shard) {packValidated ? '✓' : ''}
-                </option>
-                {offlineRegions
-                  .filter((r) => r.region_id !== 'jk-complete')
-                  .map((r) => (
-                    <option key={r.region_id} value={r.region_id}>
-                      {r.region_name} {r.downloaded ? '✓' : ''}
-                    </option>
-                  ))}
-              </select>
+      <ol className="space-y-1.5 max-h-48 overflow-y-auto pr-1 text-xs">
+        {activeRoute.instructions.map((step) => (
+          <li
+            key={step.index}
+            className="rounded-xl bg-[#F7F8FA] border border-slate-200 px-3 py-2 flex items-center justify-between gap-2"
+          >
+            <div>
+              <p className="font-semibold text-[#17212B]">
+                {language === 'en'
+                  ? step.instruction_en
+                  : language === 'dogri'
+                    ? step.instruction_dogri
+                    : step.instruction_hi}
+              </p>
+              {language !== 'en' && <p className="text-[11px] text-[#64748B]">{step.instruction_en}</p>}
             </div>
-          )}
-
-          {/* GNSS Telemetry Pill */}
-          <div className="absolute left-3 right-16 bottom-3 z-10 max-w-md rounded-2xl bg-[#0F172A]/90 text-white px-3 py-1.5 text-[11px] font-bold backdrop-blur space-y-0.5">
-            {gnssFix ? (
-              <>
-                <div className="flex flex-wrap items-center gap-x-2">
-                  <span>
-                    GNSS ({gnssStatus === 'active' ? 'Foreground Live' : 'Single Fix'}):{' '}
-                    {gnssFix.lat.toFixed(5)}, {gnssFix.lng.toFixed(5)} • ±{Math.round(gnssFix.accuracy)}m
-                    {gnssFix.heading !== null ? ` • ${Math.round(gnssFix.heading)}°` : ''}
-                  </span>
-                  <span className="text-slate-300">
-                    • {new Date(gnssFix.timestamp).toLocaleTimeString()}
-                  </span>
-                </div>
-                {gnssFix.accuracy > 50 && (
-                  <p className="text-amber-300 text-[10px] font-extrabold">
-                    Approximate location (±{Math.round(gnssFix.accuracy)}m) — road match not forced.
-                  </p>
-                )}
-              </>
-            ) : (
-              <span>
-                {gnssStatus === 'denied' || gnssStatus === 'unavailable'
-                  ? gnssError || 'GPS LOCATION UNAVAILABLE'
-                  : 'Tap 📍 for live GNSS location (foreground PWA tracking) • © OpenStreetMap'}
+            {step.distance_m > 0 && (
+              <span className="font-semibold text-[#142A43] tabular-nums shrink-0">
+                {step.distance_m}m
               </span>
             )}
-          </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+
+  const searchPanelBlock = (
+    <div className="space-y-2.5 relative">
+      {/* Full-Width Search Bar */}
+      <div className="relative w-full">
+        <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+        <input
+          type="text"
+          value={searchTerm}
+          onFocus={() => setSearchFocused(true)}
+          onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
+          onChange={(e) => {
+            setSearchTerm(e.target.value);
+            setSearchFocused(true);
+          }}
+          data-testid="map-search-input"
+          placeholder="Search places, streets, hospitals..."
+          className="w-full rounded-xl border border-slate-200 bg-[#F7F8FA] focus:bg-white pl-9 pr-8 py-2 text-sm text-[#17212B] placeholder:text-[#64748B] focus:border-[#142A43] focus:outline-none"
+        />
+        {searchTerm && (
+          <button
+            type="button"
+            onClick={() => setSearchTerm('')}
+            aria-label="Clear search"
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#17212B]"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+
+      {/* View Toggle + Filtered Place Count */}
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-medium text-[#64748B] tabular-nums">
+          {filteredMarkers.length.toLocaleString()} places in view
+        </span>
+        <div className="inline-flex rounded-lg bg-[#F7F8FA] p-0.5 border border-slate-200 shrink-0">
+          <button
+            type="button"
+            onClick={() => setViewMode('map')}
+            className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
+              viewMode === 'map' ? 'bg-white text-[#142A43] shadow-xs' : 'text-[#64748B]'
+            }`}
+          >
+            <MapIcon className="w-3.5 h-3.5" />
+            <span>Map</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('list')}
+            data-testid="map-list-toggle"
+            className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
+              viewMode === 'list' ? 'bg-white text-[#142A43] shadow-xs' : 'text-[#64748B]'
+            }`}
+          >
+            <List className="w-3.5 h-3.5" />
+            <span>List</span>
+          </button>
         </div>
-      ) : (
-        <div className="space-y-2.5 max-h-[56vh] overflow-y-auto pr-1">
-          {filteredMarkers.slice(0, 100).map((m) => (
-            <div
-              key={m.id}
-              className="rounded-2xl bg-white border-2 border-slate-200 p-3.5 flex items-center justify-between gap-3 shadow-sm"
-            >
-              <div className="min-w-0">
-                <p className="text-[11px] font-black uppercase text-[#D97706]">
-                  {m.subcategory?.replace(/_/g, ' ') || m.category}
-                </p>
-                <p className="font-black text-sm text-[#0F172A] truncate">{m.name}</p>
-                <p className="text-xs text-slate-600 truncate">
-                  {m.address || `${m.lat.toFixed(4)}, ${m.lng.toFixed(4)}`}
-                </p>
+      </div>
+
+      {/* Organized Offline Search Experience Dropdown */}
+      {searchFocused && (
+        <div
+          data-testid={searchTerm.trim() ? 'fuzzy-search-results' : 'search-suggestions-panel'}
+          className="absolute left-0 right-0 top-12 z-30 rounded-2xl bg-white border border-slate-200 shadow-xl max-h-80 overflow-y-auto divide-y divide-slate-100"
+        >
+          {searchTerm.trim() ? (
+            fuzzyResults.length > 0 ? (
+              fuzzyResults.map((res) => (
+                <button
+                  key={`${res.kind}-${res.id}`}
+                  type="button"
+                  onMouseDown={() => handleSelectSearchCandidate(res)}
+                  className="w-full text-left px-3.5 py-2.5 hover:bg-slate-50 flex items-center justify-between gap-2.5"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <CandidateIcon kind={res.kind} category={res.category} />
+                    <div className="min-w-0">
+                      <p className="text-xs sm:text-sm font-semibold text-[#17212B] truncate">
+                        {res.name}
+                      </p>
+                      <p className="text-[11px] text-[#64748B] truncate">{res.subtitle}</p>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <span className="block text-[10px] font-semibold uppercase text-[#64748B]">
+                      {res.kind.replace('_', ' ')}
+                    </span>
+                    <span className="text-[11px] font-semibold text-[#142A43] tabular-nums">
+                      {res.distKm.toFixed(1)} km
+                    </span>
+                  </div>
+                </button>
+              ))
+            ) : (
+              <div className="px-4 py-3 text-xs text-[#64748B]">
+                No matching places or streets found offline for &ldquo;{searchTerm}&rdquo;.
               </div>
-              <button
-                type="button"
-                onClick={() => computeRouteTo({ name: m.name, lat: m.lat, lng: m.lng }, navMode)}
-                className="rounded-xl bg-[#0F172A] text-amber-300 px-3 py-2 text-xs font-black shrink-0"
-              >
-                Navigate
-              </button>
+            )
+          ) : (
+            <div className="p-3 space-y-3 text-xs">
+              {recentSearches.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="font-semibold text-[11px] uppercase tracking-wider text-[#64748B]">
+                    Recent Searches
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {recentSearches.map((r) => (
+                      <button
+                        key={r}
+                        type="button"
+                        onMouseDown={() => setSearchTerm(r)}
+                        className="inline-flex items-center gap-1 rounded-full bg-[#F7F8FA] border border-slate-200 px-2.5 py-1 font-medium text-[#17212B]"
+                      >
+                        <Clock className="w-3 h-3 text-[#64748B]" />
+                        <span>{r}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {nearbySuggestions.length > 0 && (
+                <div className="space-y-1">
+                  <p className="font-semibold text-[11px] uppercase tracking-wider text-[#64748B]">
+                    Nearby Medical Destinations
+                  </p>
+                  {nearbySuggestions.map((n) => (
+                    <button
+                      key={n.id}
+                      type="button"
+                      onMouseDown={() => handleSelectPopular(n)}
+                      className="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-50 flex items-center justify-between gap-2"
+                    >
+                      <span className="flex items-center gap-2 font-medium text-[#17212B] truncate">
+                        <Hospital className="w-3.5 h-3.5 text-[#DC4545] shrink-0" />
+                        <span className="truncate">{n.name}</span>
+                      </span>
+                      <span className="text-[11px] font-semibold text-[#16845B] tabular-nums shrink-0">
+                        {n.distKm.toFixed(1)} km
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div className="space-y-1">
+                <p className="font-semibold text-[11px] uppercase tracking-wider text-[#64748B]">
+                  Popular J&amp;K Places
+                </p>
+                {POPULAR_PLACES.map((p) => (
+                  <button
+                    key={p.name}
+                    type="button"
+                    onMouseDown={() => handleSelectPopular(p)}
+                    className="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-50 flex items-center justify-between gap-2"
+                  >
+                    <span className="flex items-center gap-2 font-medium text-[#17212B] truncate">
+                      <MapPin className="w-3.5 h-3.5 text-[#D97706] shrink-0" />
+                      <span className="truncate">{p.name}</span>
+                    </span>
+                    <span className="text-[11px] text-[#64748B] shrink-0">{p.category}</span>
+                  </button>
+                ))}
+              </div>
             </div>
+          )}
+        </div>
+      )}
+
+      {/* Horizontal Category Filter Bar */}
+      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+        {PRIMARY_FILTERS.map(({ id, label, Icon }) => {
+          const active = activeFilter === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setActiveFilter(id)}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+                active
+                  ? 'bg-[#142A43] text-white border-[#142A43]'
+                  : 'bg-white text-[#17212B] border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              <Icon className={`w-3.5 h-3.5 ${active ? 'text-amber-300' : 'text-[#64748B]'}`} />
+              <span>{label}</span>
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setShowMoreFilters(!showMoreFilters)}
+          className="rounded-full border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-[#64748B] hover:text-[#17212B] whitespace-nowrap"
+        >
+          {showMoreFilters ? 'Less' : '+ More'}
+        </button>
+      </div>
+
+      {showMoreFilters && (
+        <div className="flex flex-wrap gap-1.5 pt-0.5">
+          {SECONDARY_FILTERS.map((sf) => (
+            <button
+              key={sf.id}
+              type="button"
+              onClick={() => setActiveFilter(sf.id)}
+              className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${
+                activeFilter === sf.id
+                  ? 'bg-[#142A43] text-white border-[#142A43]'
+                  : 'bg-[#F7F8FA] text-[#64748B] border-slate-200'
+              }`}
+            >
+              {sf.label}
+            </button>
           ))}
         </div>
       )}
 
-      {/* Selected POI / Street Sheet */}
-      {selectedFeature && (
-        <section
-          data-testid="selected-poi-sheet"
-          className="rounded-3xl bg-white border-2 border-[#0F172A] p-4 shadow-lg space-y-3"
+      {/* Quick Division / City Jump Bar & Find Nearest Hospital Shortcut */}
+      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+        <button
+          type="button"
+          data-testid="nearest-hospital"
+          onClick={() => handleFindNearest('hospital')}
+          className="inline-flex items-center gap-1 rounded-lg bg-red-50 hover:bg-red-100 border border-red-200 px-2.5 py-1 text-[11px] font-semibold text-[#DC4545] whitespace-nowrap"
         >
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <span className="text-[11px] font-black uppercase px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900">
-                {(selectedFeature.subcategory || selectedFeature.category).replace(/_/g, ' ')} •{' '}
-                {selectedFeature.source}
-              </span>
-              <h2 className="text-lg font-black text-[#0F172A] mt-1">{selectedFeature.name}</h2>
-              {typeof selectedFeature.distance_m === 'number' && (
-                <p className="text-xs font-black text-[#059669]">
-                  ~{(selectedFeature.distance_m / 1000).toFixed(2)} km from{' '}
-                  {gnssFix ? 'current GNSS fix' : 'Jammu city reference'}
-                </p>
-              )}
-              <p className="text-xs text-slate-600 font-medium">
-                {selectedFeature.address || `${selectedFeature.lat.toFixed(5)}, ${selectedFeature.lng.toFixed(5)}`}
-              </p>
-              {selectedFeature.opening_hours && (
-                <p className="text-xs font-bold text-[#059669] mt-0.5">
-                  Hours: {selectedFeature.opening_hours}
-                </p>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => setSelectedFeature(null)}
-              className="rounded-xl bg-slate-100 p-1.5"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={routingBusy}
-              onClick={() =>
-                computeRouteTo(
-                  { name: selectedFeature.name, lat: selectedFeature.lat, lng: selectedFeature.lng },
-                  'vehicle'
-                )
-              }
-              className="inline-flex items-center gap-1.5 rounded-2xl bg-[#0F172A] text-amber-300 px-4 py-2.5 text-xs sm:text-sm font-black"
-            >
-              <Car className="w-4 h-4" />
-              <span>Drive Route</span>
-            </button>
-            <button
-              type="button"
-              disabled={routingBusy}
-              onClick={() =>
-                computeRouteTo(
-                  { name: selectedFeature.name, lat: selectedFeature.lat, lng: selectedFeature.lng },
-                  'pedestrian'
-                )
-              }
-              className="inline-flex items-center gap-1.5 rounded-2xl bg-[#059669] text-white px-4 py-2.5 text-xs sm:text-sm font-black"
-            >
-              <Footprints className="w-4 h-4" />
-              <span>Walk Route</span>
-            </button>
-            {selectedFeature.phone && (
-              <a
-                href={`tel:${selectedFeature.phone.replace(/[^+\d]/g, '')}`}
-                className="inline-flex items-center gap-1.5 rounded-2xl bg-emerald-50 border border-emerald-400 text-[#059669] px-3.5 py-2 text-xs font-black"
-              >
-                <PhoneCall className="w-4 h-4" />
-                <span>{selectedFeature.phone}</span>
-              </a>
-            )}
-            <SpeakButton
-              id={`poi-spk-${selectedFeature.id}`}
-              text={`${selectedFeature.name}। ${selectedFeature.address || ''}`}
-              uiLang={language}
-              easyMode={easyMode}
-            />
-          </div>
-        </section>
-      )}
-
-      {navError && (
-        <div className="rounded-2xl bg-red-50 border-2 border-red-300 p-3.5 text-xs font-bold text-[#DC2626] flex items-center justify-between gap-2">
-          <span>{navError}</span>
-          <button type="button" onClick={onGoToDownloads} className="underline font-black">
-            Download Map Pack
+          <Hospital className="w-3 h-3" />
+          <span>Nearest Hospital</span>
+        </button>
+        {JK_QUICK_JUMPS.map((j) => (
+          <button
+            key={j.id}
+            type="button"
+            data-testid={`jump-${j.id}`}
+            onClick={() => {
+              setViewMode('map');
+              setFollowUser(false);
+              mapRef.current?.easeTo({ center: j.center, zoom: j.zoom });
+            }}
+            className="rounded-lg bg-white hover:bg-slate-50 border border-slate-200 px-2.5 py-1 text-[11px] font-medium text-[#17212B] whitespace-nowrap"
+          >
+            {j.label}
           </button>
-        </div>
-      )}
+        ))}
+      </div>
+    </div>
+  );
 
-      {activeRoute && navTarget && (
-        <section
-          data-testid="navigation-panel"
-          className="rounded-3xl bg-[#0F172A] text-white border-2 border-[#059669] p-4 shadow-xl space-y-3"
-        >
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <span className="text-[11px] font-black uppercase text-emerald-400">
-                Offline A* Route ({activeRoute.mode}) • No Traffic Data Offline
+  return (
+    <div className="flex flex-col lg:flex-row gap-3 lg:h-[calc(100vh-148px)] lg:min-h-[580px]">
+      {/* Desktop Left Sidebar + Mobile Top Controls */}
+      <div className="lg:w-[360px] xl:w-[390px] shrink-0 flex flex-col gap-3 lg:overflow-y-auto lg:pr-1">
+        <div className="rounded-2xl bg-white border border-slate-200 p-3 shadow-[0_1px_3px_rgba(23,33,43,0.05)] space-y-2.5">
+          {searchPanelBlock}
+
+          {!packValidated && (
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-950">
+              <span className="font-medium">
+                {isEffectiveOffline
+                  ? 'Showing bundled J&K overview offline.'
+                  : 'Download full J&K offline street pack.'}
               </span>
-              <h2 className="text-lg font-black text-amber-300">{navTarget.name}</h2>
-              <p className="text-sm font-extrabold">
-                {(activeRoute.total_distance_m / 1000).toFixed(2)} km • ~
-                {activeRoute.estimated_duration_mins} mins
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => {
-                  const nextMode = navMode === 'vehicle' ? 'pedestrian' : 'vehicle';
-                  setNavMode(nextMode);
-                  computeRouteTo(navTarget, nextMode);
-                }}
-                className="rounded-xl bg-slate-800 border border-slate-600 px-3 py-1.5 text-xs font-bold"
+                onClick={onGoToDownloads}
+                className="rounded-lg bg-[#142A43] text-white px-2.5 py-1 text-[11px] font-semibold shrink-0"
               >
-                Switch to {navMode === 'vehicle' ? 'Walk' : 'Drive'}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveRoute(null);
-                  setIsNavigating(false);
-                }}
-                className="rounded-xl bg-slate-800 p-1.5"
-              >
-                <X className="w-4 h-4" />
+                Download
               </button>
             </div>
-          </div>
+          )}
+        </div>
 
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={handleStartNavigation}
-              className="inline-flex items-center gap-2 rounded-2xl bg-[#059669] text-white px-4 py-2.5 text-sm font-black"
-            >
-              <Navigation className="w-4 h-4" />
-              <span>{isNavigating ? 'Live GNSS Tracking ON' : 'Start Turn-by-Turn'}</span>
-            </button>
-            {activeRoute.instructions[0] && (
+        {/* Desktop Sidebar Place Sheet & Active Route */}
+        <div className="hidden lg:block space-y-3">
+          {navError && (
+            <div className="rounded-2xl bg-red-50 border border-red-200 p-3 text-xs font-medium text-[#DC4545] flex items-center justify-between gap-2">
+              <span>{navError}</span>
+              <button type="button" onClick={onGoToDownloads} className="underline font-semibold">
+                Offline Maps
+              </button>
+            </div>
+          )}
+          {selectedSheetContent}
+          {navigationCardContent}
+        </div>
+      </div>
+
+      {/* Main Map Canvas or List View */}
+      <div className="flex-1 min-w-0 flex flex-col gap-3 min-h-0">
+        {viewMode === 'map' ? (
+          <div className="relative rounded-2xl overflow-hidden border border-slate-200 shadow-[0_2px_8px_rgba(23,33,43,0.08)] bg-[#F1EFE9] h-[54vh] min-h-[380px] lg:h-full">
+            <div ref={mapContainerRef} data-testid="maplibre-container" className="w-full h-full" />
+
+            {/* Restrained White Floating Controls on Right */}
+            <div className="absolute right-3 top-3 flex flex-col gap-1.5 z-10">
               <button
                 type="button"
-                onClick={() =>
-                  speakText(
-                    'nav-step-0',
-                    language === 'en'
-                      ? activeRoute.instructions[0].instruction_en
-                      : activeRoute.instructions[0].instruction_hi,
-                    language === 'en' ? 'en-IN' : 'hi-IN'
-                  )
-                }
-                className="inline-flex items-center gap-1.5 rounded-2xl bg-amber-500 text-[#0F172A] px-4 py-2.5 text-sm font-black"
+                onClick={() => {
+                  onRequestGnss();
+                  setFollowUser(true);
+                  if (gnssFix && mapRef.current) {
+                    mapRef.current.easeTo({ center: [gnssFix.lng, gnssFix.lat], zoom: 16 });
+                  }
+                }}
+                title="My Location"
+                aria-label="Current GNSS location"
+                data-testid="gnss-locate-btn"
+                className={`w-10 h-10 rounded-xl border shadow-sm flex items-center justify-center transition-colors ${
+                  followUser
+                    ? 'bg-[#142A43] text-white border-[#142A43]'
+                    : 'bg-white text-[#17212B] border-slate-200 hover:bg-slate-50'
+                }`}
               >
-                <Volume2 className="w-4 h-4" />
-                <span>Speak Turn</span>
+                <LocateFixed className="w-4 h-4" />
               </button>
+
+              <button
+                type="button"
+                onClick={() => mapRef.current?.resetNorth()}
+                title="Reset Compass"
+                aria-label="Reset compass north"
+                className="w-10 h-10 rounded-xl bg-white text-[#17212B] border border-slate-200 shadow-sm flex items-center justify-center hover:bg-slate-50"
+              >
+                <Compass className="w-4 h-4" />
+              </button>
+
+              <div className="flex flex-col rounded-xl overflow-hidden border border-slate-200 bg-white shadow-sm divide-y divide-slate-200">
+                <button
+                  type="button"
+                  onClick={() => mapRef.current?.zoomIn()}
+                  title="Zoom In"
+                  aria-label="Zoom in"
+                  className="w-10 h-10 flex items-center justify-center text-[#17212B] hover:bg-slate-50"
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => mapRef.current?.zoomOut()}
+                  title="Zoom Out"
+                  aria-label="Zoom out"
+                  className="w-10 h-10 flex items-center justify-center text-[#17212B] hover:bg-slate-50"
+                >
+                  <Minus className="w-4 h-4" />
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowLayerMenu(!showLayerMenu)}
+                title="Map Layers & Legend"
+                aria-label="Map layers and legend"
+                className={`w-10 h-10 rounded-xl border shadow-sm flex items-center justify-center ${
+                  showLayerMenu
+                    ? 'bg-[#142A43] text-white border-[#142A43]'
+                    : 'bg-white text-[#17212B] border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                <Layers className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Layers & Map Legend Popover */}
+            {showLayerMenu && (
+              <div className="absolute right-16 top-3 z-20 w-72 rounded-2xl bg-white border border-slate-200 p-3.5 shadow-xl space-y-3">
+                <div className="space-y-1.5">
+                  <p className="text-xs font-semibold text-[#17212B]">Vector Map Layer</p>
+                  <select
+                    value={activeRegionId}
+                    onChange={(e) => {
+                      setActiveRegionId(e.target.value);
+                      setShowLayerMenu(false);
+                    }}
+                    className="w-full rounded-xl border border-slate-200 bg-[#F7F8FA] px-2.5 py-1.5 text-xs font-medium text-[#17212B]"
+                  >
+                    <option value="composite-jk">
+                      Complete J&amp;K (Auto Multi-Shard) {packValidated ? '✓' : ''}
+                    </option>
+                    {offlineRegions
+                      .filter((r) => r.region_id !== 'jk-complete')
+                      .map((r) => (
+                        <option key={r.region_id} value={r.region_id}>
+                          {r.region_name} {r.downloaded ? '✓' : ''}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+
+                <div className="pt-2 border-t border-slate-100 space-y-1.5 text-[11px] text-[#64748B]">
+                  <p className="font-semibold text-[#17212B]">Map Legend</p>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-3 h-1.5 rounded bg-[#EAB656]" /> Highway
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-3 h-1.5 rounded bg-white border border-slate-300" /> Street
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-3 h-2 rounded bg-[#AAD3F2]" /> Water
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-3 h-2 rounded bg-[#D4E8C0]" /> Park / Green
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded-full bg-[#DC4545]" /> Medical
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded-full bg-[#D97706]" /> Transit
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded-full bg-[#142A43]" /> Police / Govt
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded-full bg-[#16845B]" /> Services
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Compact Map Legend Pill (Bottom Right) */}
+            <div className="absolute right-3 bottom-3 z-10 hidden sm:flex flex-col items-end gap-1.5">
+              {showLegend && (
+                <div className="rounded-xl bg-white/95 backdrop-blur border border-slate-200 p-2.5 shadow-md text-[11px] text-[#17212B] grid grid-cols-2 gap-x-4 gap-y-1">
+                  <span className="flex items-center gap-1.5">
+                    <span className="w-3 h-1.5 rounded bg-[#EAB656]" /> Major Highway
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="w-3 h-1.5 rounded bg-[#AAD3F2]" /> River / Lake
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#DC4545]" /> Hospital
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#D97706]" /> Bus / Taxi
+                  </span>
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowLegend(!showLegend)}
+                className="rounded-xl bg-white/95 backdrop-blur border border-slate-200 px-2.5 py-1 text-[11px] font-medium text-[#64748B] hover:text-[#17212B] shadow-sm"
+              >
+                {showLegend ? 'Hide Legend' : 'Legend • © OSM'}
+              </button>
+            </div>
+
+            {/* Bottom Map Status Bar (Hidden on mobile while POI/Route bottom sheet overlays the bottom edge) */}
+            <div
+              className={`${
+                selectedFeature || activeRoute ? 'hidden lg:block' : 'block'
+              } absolute left-3 bottom-3 right-14 sm:right-auto z-10 max-w-md rounded-xl bg-white/95 backdrop-blur border border-slate-200 px-3 py-2 text-[11px] text-[#17212B] shadow-sm space-y-0.5`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5">
+                <span className="font-semibold tabular-nums">
+                  {gnssFix
+                    ? `${gnssFix.lat.toFixed(4)}, ${gnssFix.lng.toFixed(4)} (±${Math.round(gnssFix.accuracy)}m)`
+                    : gnssStatus === 'denied' || gnssStatus === 'unavailable'
+                      ? gnssError || 'GNSS unavailable'
+                      : 'Tap Locate for GNSS'}
+                </span>
+                <span className="inline-flex items-center gap-1 font-semibold text-[#16845B]">
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      packValidated ? 'bg-[#16845B]' : 'bg-[#D97706]'
+                    }`}
+                  />
+                  {mapStatusLabel}
+                </span>
+              </div>
+              {gnssFix && gnssFix.accuracy > 50 && (
+                <p className="text-[10px] text-[#D97706] font-medium">
+                  Approximate position (±{Math.round(gnssFix.accuracy)}m) — road snap disabled.
+                </p>
+              )}
+            </div>
+
+            {/* Mobile In-Map Compact Bottom Sheet Overlay (Visible immediately inside viewport without scrolling) */}
+            {(navError || selectedFeature || activeRoute) && (
+              <div className="lg:hidden absolute inset-x-2.5 bottom-2.5 z-20 max-h-[60%] overflow-y-auto rounded-2xl shadow-xl">
+                {navError && (
+                  <div className="rounded-2xl bg-red-50 border border-red-200 p-3 text-xs font-medium text-[#DC4545] flex items-center justify-between gap-2 mb-2">
+                    <span>{navError}</span>
+                    <button type="button" onClick={onGoToDownloads} className="underline font-semibold">
+                      Download Pack
+                    </button>
+                  </div>
+                )}
+                {navigationCardContent || selectedSheetContent}
+              </div>
             )}
           </div>
-
-          <ol className="space-y-1.5 max-h-48 overflow-y-auto pr-1 text-xs">
-            {activeRoute.instructions.map((step) => (
-              <li
-                key={step.index}
-                className="rounded-xl bg-slate-800/80 border border-slate-700 px-3 py-2 flex items-center justify-between gap-2"
+        ) : (
+          /* Clean Map List View */
+          <div className="space-y-2.5 flex-1 overflow-y-auto pr-1">
+            {filteredMarkers.slice(0, 100).map((m) => (
+              <div
+                key={m.id}
+                className="rounded-2xl bg-white border border-slate-200 p-3.5 flex items-center justify-between gap-3 shadow-[0_1px_2px_rgba(23,33,43,0.04)]"
               >
-                <div>
-                  <p className="font-black text-white">
-                    {language === 'en'
-                      ? step.instruction_en
-                      : language === 'dogri'
-                        ? step.instruction_dogri
-                        : step.instruction_hi}
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase text-[#D97706]">
+                    {(m.subcategory || m.category).replace(/_/g, ' ')}
                   </p>
-                  {language !== 'en' && (
-                    <p className="text-[11px] text-slate-400">{step.instruction_en}</p>
-                  )}
+                  <p className="font-semibold text-sm text-[#17212B] truncate">{m.name}</p>
+                  <p className="text-xs text-[#64748B] truncate">
+                    {m.address || `${m.lat.toFixed(4)}, ${m.lng.toFixed(4)}`}
+                  </p>
                 </div>
-                {step.distance_m > 0 && (
-                  <span className="font-black text-amber-300 shrink-0">{step.distance_m}m</span>
-                )}
-              </li>
+                <button
+                  type="button"
+                  onClick={() => computeRouteTo({ name: m.name, lat: m.lat, lng: m.lng }, navMode)}
+                  className="rounded-xl bg-[#142A43] text-white px-3.5 py-2 text-xs font-semibold shrink-0 hover:bg-[#1e3a5f]"
+                >
+                  Navigate
+                </button>
+              </div>
             ))}
-          </ol>
-        </section>
-      )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

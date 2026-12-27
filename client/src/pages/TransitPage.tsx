@@ -1,13 +1,20 @@
 import {
   AlertTriangle,
   ArrowLeftRight,
+  Building2,
   Bus,
   CarTaxiFront,
   Clock,
   Flag,
+  GraduationCap,
+  Landmark,
   MapPin,
+  Mountain,
   Navigation,
+  Plane,
+  ShoppingBag,
   TrainFront,
+  Users,
   Zap,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -30,15 +37,55 @@ interface TransitPageProps {
   onNavigateToCoord: (target: { name: string; lat: number; lng: number }) => void;
 }
 
-const MODE_LABELS: Record<TransitRouteRecord['transport_type'], { label: string; Icon: typeof Bus; cls: string }> = {
-  ebus: { label: 'Smart City E-Bus', Icon: Zap, cls: 'bg-emerald-100 text-emerald-900 border-emerald-400' },
-  matador: { label: 'City Matador', Icon: Bus, cls: 'bg-amber-100 text-amber-900 border-amber-400' },
-  auto: { label: 'Auto Rickshaw', Icon: CarTaxiFront, cls: 'bg-sky-100 text-sky-900 border-sky-400' },
-  shared_auto: { label: 'Shared Auto', Icon: CarTaxiFront, cls: 'bg-sky-100 text-sky-900 border-sky-400' },
-  shared_cab: { label: 'Shared Cab', Icon: CarTaxiFront, cls: 'bg-purple-100 text-purple-900 border-purple-400' },
-  taxi: { label: 'Taxi', Icon: CarTaxiFront, cls: 'bg-purple-100 text-purple-900 border-purple-400' },
-  train: { label: 'Railway / DMU', Icon: TrainFront, cls: 'bg-slate-200 text-slate-900 border-slate-400' },
+const MODE_LABELS: Record<
+  TransitRouteRecord['transport_type'],
+  { label: string; Icon: typeof Bus; pillClass: string }
+> = {
+  ebus: {
+    label: 'Smart City E-Bus',
+    Icon: Zap,
+    pillClass: 'bg-emerald-50 text-[#16845B] border-emerald-200',
+  },
+  matador: {
+    label: 'City Matador',
+    Icon: Bus,
+    pillClass: 'bg-amber-50 text-amber-800 border-amber-200',
+  },
+  auto: {
+    label: 'Auto Rickshaw',
+    Icon: CarTaxiFront,
+    pillClass: 'bg-slate-100 text-[#142A43] border-slate-200',
+  },
+  shared_auto: {
+    label: 'Shared Auto',
+    Icon: Users,
+    pillClass: 'bg-slate-100 text-[#142A43] border-slate-200',
+  },
+  shared_cab: {
+    label: 'Shared Transport',
+    Icon: Users,
+    pillClass: 'bg-slate-100 text-[#142A43] border-slate-200',
+  },
+  taxi: {
+    label: 'Taxi',
+    Icon: CarTaxiFront,
+    pillClass: 'bg-slate-100 text-[#142A43] border-slate-200',
+  },
+  train: {
+    label: 'Railway / DMU',
+    Icon: TrainFront,
+    pillClass: 'bg-slate-100 text-[#142A43] border-slate-200',
+  },
 };
+
+const QUICK_CATEGORIES = [
+  { id: 'bus_stand', mode: 'stops' as const, label: 'Bus Stops', Icon: Bus },
+  { id: 'taxi_stand', mode: 'stops' as const, label: 'Taxi Stands', Icon: CarTaxiFront },
+  { id: 'auto_stand', mode: 'stops' as const, label: 'Auto Stands', Icon: MapPin },
+  { id: 'ebus', mode: 'routes' as const, label: 'E-Bus', Icon: Zap },
+  { id: 'matador', mode: 'routes' as const, label: 'Matador', Icon: Bus },
+  { id: 'shared', mode: 'routes' as const, label: 'Shared Transport', Icon: Users },
+] as const;
 
 const STOP_CATEGORIES = [
   { id: 'all', label: 'All Stops' },
@@ -50,6 +97,30 @@ const STOP_CATEGORIES = [
   { id: 'railway_station', label: 'Railway' },
   { id: 'airport_terminal', label: 'Airport' },
 ] as const;
+
+function LocationIcon({ id }: { id: string }) {
+  switch (id) {
+    case 'jammu_tawi':
+      return <TrainFront className="w-4 h-4 shrink-0" />;
+    case 'jammu_airport':
+      return <Plane className="w-4 h-4 shrink-0" />;
+    case 'katra':
+    case 'nagrota_jagti':
+      return <Mountain className="w-4 h-4 shrink-0" />;
+    case 'raghunath_bazaar':
+      return <ShoppingBag className="w-4 h-4 shrink-0" />;
+    case 'gandhi_nagar':
+    case 'bari_brahmana':
+      return <Building2 className="w-4 h-4 shrink-0" />;
+    case 'cu_jammu':
+      return <GraduationCap className="w-4 h-4 shrink-0" />;
+    case 'bus_stand':
+    case 'bikram_chowk':
+      return <Bus className="w-4 h-4 shrink-0" />;
+    default:
+      return <Landmark className="w-4 h-4 shrink-0" />;
+  }
+}
 
 export function TransitPage({
   routes,
@@ -63,6 +134,7 @@ export function TransitPage({
   const [subTab, setSubTab] = useState<'routes' | 'stops'>('routes');
   const [originId, setOriginId] = useState('jammu_tawi');
   const [destId, setDestId] = useState('katra');
+  const [routeModeFilter, setRouteModeFilter] = useState<string>('all');
   const [stopCat, setStopCat] = useState<string>('all');
   const [reportingId, setReportingId] = useState<string | null>(null);
   const [askedFare, setAskedFare] = useState('');
@@ -71,21 +143,35 @@ export function TransitPage({
   const destTile = JAMMU_LOCATIONS.find((l) => l.id === destId) ?? JAMMU_LOCATIONS[2];
 
   const { matched, isReverse } = useMemo(() => {
-    const direct = routes.filter((r) => r.origin_id === originId && r.dest_id === destId);
-    if (direct.length > 0) return { matched: direct, isReverse: false };
-    const rev = routes.filter((r) => r.origin_id === destId && r.dest_id === originId);
-    if (rev.length > 0) return { matched: rev, isReverse: true };
-    return {
-      matched: [
-        ...routes.filter((r) => r.origin_id === originId).slice(0, 2),
-        ...routes.filter((r) => r.dest_id === destId).slice(0, 2),
-      ],
-      isReverse: false,
+    const applyMode = (arr: TransitRouteRecord[]) => {
+      if (routeModeFilter === 'all') return arr;
+      if (routeModeFilter === 'shared') {
+        return arr.filter(
+          (r) => r.transport_type === 'shared_auto' || r.transport_type === 'shared_cab'
+        );
+      }
+      return arr.filter((r) => r.transport_type === routeModeFilter);
     };
-  }, [routes, originId, destId]);
+
+    const direct = applyMode(routes.filter((r) => r.origin_id === originId && r.dest_id === destId));
+    if (direct.length > 0) return { matched: direct, isReverse: false };
+
+    const rev = applyMode(routes.filter((r) => r.origin_id === destId && r.dest_id === originId));
+    if (rev.length > 0) return { matched: rev, isReverse: true };
+
+    const fallback = applyMode([
+      ...routes.filter((r) => r.origin_id === originId),
+      ...routes.filter((r) => r.dest_id === destId),
+    ]);
+    const unique = Array.from(new Map(fallback.map((r) => [r.id, r])).values()).slice(0, 4);
+    return { matched: unique.length > 0 ? unique : applyMode(routes).slice(0, 4), isReverse: false };
+  }, [routes, originId, destId, routeModeFilter]);
 
   const filteredStops = useMemo(() => {
     if (stopCat === 'all') return stops;
+    if (stopCat === 'auto_stand') {
+      return stops.filter((s) => s.stop_category === 'taxi_stand' || s.stop_category === 'bus_stop');
+    }
     return stops.filter((s) => s.stop_category === stopCat);
   }, [stops, stopCat]);
 
@@ -95,7 +181,7 @@ export function TransitPage({
         ? `Estimated Fair Fare: ₹${r.estimated_fare_min} – ₹${r.estimated_fare_max}`
         : 'Fare not verified';
     onShowFlashcard({
-      badge: 'ड्राइवर को दिखाएं / SHOW DRIVER',
+      badge: 'SHOW TO DRIVER',
       title_hi: `कृपया मुझे ${destTile.name_hi} ले चलें`,
       title_dogri: `किरपा करके मिगी ${destTile.name_hi} लेई चलो`,
       title_en: `Please take me from ${originTile.name} to ${destTile.name}`,
@@ -108,13 +194,14 @@ export function TransitPage({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* Header */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-black text-[#0F172A]">
-            {language === 'en' ? '🚌 Transit, Fair Fares & Stops' : '🚌 बस, ऑटो, टैक्सी और सही किराया'}
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#17212B]">
+            {language === 'en' ? 'Bus & Taxi Guide' : 'बस, ऑटो और टैक्सी सेवाएं'}
           </h1>
-          <p className="text-xs sm:text-sm text-slate-600 font-medium">
-            Fares are clearly labeled as Estimated Fair Fare. Tap any OSM stop to navigate offline.
+          <p className="text-sm text-[#64748B] mt-0.5">
+            Estimated fair fares, boarding points &amp; verified OpenStreetMap transit stops.
           </p>
         </div>
         <SpeakButton
@@ -125,110 +212,162 @@ export function TransitPage({
         />
       </div>
 
-      {/* Sub-navigation: Routes & Fares vs OSM Transport Stops */}
-      <div className="grid grid-cols-2 gap-2">
+      {/* Category Tiles: Bus Stops | Taxi Stands | Auto Stands | E-Bus | Matador | Shared Transport */}
+      <section aria-label="Transport Categories" className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
+        {QUICK_CATEGORIES.map(({ id, mode, label, Icon }) => {
+          const isActive =
+            mode === 'stops'
+              ? subTab === 'stops' && stopCat === id
+              : subTab === 'routes' && routeModeFilter === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => {
+                if (mode === 'stops') {
+                  setSubTab('stops');
+                  setStopCat(id);
+                } else {
+                  setSubTab('routes');
+                  setRouteModeFilter(routeModeFilter === id ? 'all' : id);
+                }
+              }}
+              className={`rounded-2xl border p-3 text-left flex flex-col gap-2 transition-colors shadow-[0_1px_2px_rgba(23,33,43,0.04)] ${
+                isActive
+                  ? 'bg-[#142A43] text-white border-[#142A43]'
+                  : 'bg-white text-[#17212B] border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              <Icon className={`w-4 h-4 ${isActive ? 'text-[#D97706]' : 'text-[#64748B]'}`} />
+              <span className="text-xs font-semibold leading-tight">{label}</span>
+            </button>
+          );
+        })}
+      </section>
+
+      {/* Mode Switcher */}
+      <div className="inline-flex rounded-xl bg-white p-1 border border-slate-200 shadow-xs">
         <button
           type="button"
-          onClick={() => setSubTab('routes')}
-          className={`rounded-2xl border-2 py-2.5 px-3 text-xs sm:text-sm font-black ${
-            subTab === 'routes'
-              ? 'bg-[#0F172A] text-amber-300 border-[#D97706]'
-              : 'bg-white text-[#0F172A] border-slate-300'
+          onClick={() => {
+            setSubTab('routes');
+            setRouteModeFilter('all');
+          }}
+          className={`rounded-lg px-4 py-2 text-xs sm:text-sm font-semibold transition-colors ${
+            subTab === 'routes' ? 'bg-[#142A43] text-white' : 'text-[#64748B] hover:text-[#17212B]'
           }`}
         >
-          🛣️ Routes &amp; Fair Fares ({routes.length})
+          Routes &amp; Fair Fares ({routes.length})
         </button>
         <button
           type="button"
           onClick={() => setSubTab('stops')}
           data-testid="transit-stops-tab"
-          className={`rounded-2xl border-2 py-2.5 px-3 text-xs sm:text-sm font-black ${
-            subTab === 'stops'
-              ? 'bg-[#0F172A] text-amber-300 border-[#D97706]'
-              : 'bg-white text-[#0F172A] border-slate-300'
+          className={`rounded-lg px-4 py-2 text-xs sm:text-sm font-semibold transition-colors ${
+            subTab === 'stops' ? 'bg-[#142A43] text-white' : 'text-[#64748B] hover:text-[#17212B]'
           }`}
         >
-          🚏 OSM Transport Stops ({stops.length})
+          Verified Stops ({stops.length})
         </button>
       </div>
 
       {subTab === 'routes' ? (
         <div className="space-y-4">
-          {/* Origin Picker */}
-          <section className="rounded-3xl bg-white border-2 border-slate-200 p-4 space-y-2.5">
-            <h2 className="text-sm sm:text-base font-black text-[#0F172A]">
-              1️⃣ {language === 'en' ? 'Origin (Where are you?)' : 'मैं यहाँ हूँ'}
-            </h2>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {JAMMU_LOCATIONS.map((loc) => (
-                <button
-                  key={`o-${loc.id}`}
-                  type="button"
-                  onClick={() => setOriginId(loc.id)}
-                  data-testid={`origin-tile-${loc.id}`}
-                  className={`rounded-2xl border-2 p-2 text-center flex flex-col items-center justify-center gap-0.5 ${
-                    originId === loc.id
-                      ? 'bg-[#0F172A] text-white border-[#D97706]'
-                      : 'bg-[#FAF9F6] text-[#0F172A] border-slate-200'
-                  }`}
-                >
-                  <span className="text-xl">{loc.emoji}</span>
-                  <span className="text-[11px] font-extrabold leading-tight">
-                    {language === 'en' ? loc.short_en : loc.short_hi}
-                  </span>
-                </button>
-              ))}
+          {/* Origin & Destination Selector Card */}
+          <section className="rounded-2xl bg-white border border-slate-200 p-4 shadow-[0_1px_3px_rgba(23,33,43,0.05)] space-y-4">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+                  1. {language === 'en' ? 'Origin' : 'कहाँ से (Origin)'}
+                </h2>
+                <span className="text-xs font-semibold text-[#142A43]">{originTile.name}</span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {JAMMU_LOCATIONS.map((loc) => {
+                  const active = originId === loc.id;
+                  return (
+                    <button
+                      key={`o-${loc.id}`}
+                      type="button"
+                      onClick={() => setOriginId(loc.id)}
+                      data-testid={`origin-tile-${loc.id}`}
+                      className={`rounded-xl border px-3 py-2 text-left flex items-center gap-2 transition-colors ${
+                        active
+                          ? 'bg-[#142A43] text-white border-[#142A43]'
+                          : 'bg-[#F7F8FA] text-[#17212B] border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      <span className={active ? 'text-[#D97706]' : 'text-[#64748B]'}>
+                        <LocationIcon id={loc.id} />
+                      </span>
+                      <span className="text-xs font-medium truncate">
+                        {language === 'en' ? loc.short_en : loc.short_hi}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </section>
 
-          <div className="flex justify-center -my-2">
-            <button
-              type="button"
-              onClick={() => {
-                setOriginId(destId);
-                setDestId(originId);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#D97706] text-white px-4 py-1.5 text-xs font-black shadow"
-            >
-              <ArrowLeftRight className="w-4 h-4" />
-              <span>Swap</span>
-            </button>
-          </div>
+            <div className="flex items-center gap-3">
+              <div className="flex-1 border-t border-slate-200" />
+              <button
+                type="button"
+                onClick={() => {
+                  setOriginId(destId);
+                  setDestId(originId);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full bg-white border border-slate-200 hover:bg-slate-50 px-3.5 py-1.5 text-xs font-semibold text-[#142A43] shadow-xs"
+              >
+                <ArrowLeftRight className="w-3.5 h-3.5 text-[#D97706]" />
+                <span>Swap Origin &amp; Destination</span>
+              </button>
+              <div className="flex-1 border-t border-slate-200" />
+            </div>
 
-          {/* Destination Picker */}
-          <section className="rounded-3xl bg-white border-2 border-slate-200 p-4 space-y-2.5">
-            <h2 className="text-sm sm:text-base font-black text-[#0F172A]">
-              2️⃣ {language === 'en' ? 'Destination (Where to go?)' : 'मुझे यहाँ जाना है'}
-            </h2>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {JAMMU_LOCATIONS.map((loc) => (
-                <button
-                  key={`d-${loc.id}`}
-                  type="button"
-                  onClick={() => setDestId(loc.id)}
-                  data-testid={`dest-tile-${loc.id}`}
-                  className={`rounded-2xl border-2 p-2 text-center flex flex-col items-center justify-center gap-0.5 ${
-                    destId === loc.id
-                      ? 'bg-[#059669] text-white border-emerald-900'
-                      : 'bg-[#FAF9F6] text-[#0F172A] border-slate-200'
-                  }`}
-                >
-                  <span className="text-xl">{loc.emoji}</span>
-                  <span className="text-[11px] font-extrabold leading-tight">
-                    {language === 'en' ? loc.short_en : loc.short_hi}
-                  </span>
-                </button>
-              ))}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+                  2. {language === 'en' ? 'Destination' : 'कहाँ जाना है (Destination)'}
+                </h2>
+                <span className="text-xs font-semibold text-[#16845B]">{destTile.name}</span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {JAMMU_LOCATIONS.map((loc) => {
+                  const active = destId === loc.id;
+                  return (
+                    <button
+                      key={`d-${loc.id}`}
+                      type="button"
+                      onClick={() => setDestId(loc.id)}
+                      data-testid={`dest-tile-${loc.id}`}
+                      className={`rounded-xl border px-3 py-2 text-left flex items-center gap-2 transition-colors ${
+                        active
+                          ? 'bg-[#16845B] text-white border-[#16845B]'
+                          : 'bg-[#F7F8FA] text-[#17212B] border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      <span className={active ? 'text-white' : 'text-[#64748B]'}>
+                        <LocationIcon id={loc.id} />
+                      </span>
+                      <span className="text-xs font-medium truncate">
+                        {language === 'en' ? loc.short_en : loc.short_hi}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </section>
 
           {isReverse && (
-            <div className="rounded-2xl bg-sky-50 border border-sky-300 px-3.5 py-2 text-xs font-bold text-sky-950">
-              ℹ️ Showing reverse-direction Estimated Fair Fare reference.
+            <div className="rounded-xl bg-slate-100 border border-slate-200 px-3.5 py-2 text-xs font-medium text-[#142A43]">
+              Showing reverse-direction Estimated Fair Fare reference.
             </div>
           )}
 
-          <div className="space-y-3.5">
+          {/* Clean Route Cards */}
+          <div className="space-y-3">
             {matched.map((r) => {
               const meta = MODE_LABELS[r.transport_type] ?? MODE_LABELS.ebus;
               const Icon = meta.Icon;
@@ -236,80 +375,85 @@ export function TransitPage({
                 <article
                   key={r.id}
                   data-testid={`route-card-${r.id}`}
-                  className="rounded-3xl bg-white border-2 border-slate-300 p-4 shadow-sm space-y-3"
+                  className="rounded-2xl bg-white border border-slate-200 p-4 sm:p-5 shadow-[0_1px_3px_rgba(23,33,43,0.05)] space-y-3.5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-black ${meta.cls}`}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${meta.pillClass}`}
                     >
-                      <Icon className="w-4 h-4" />
+                      <Icon className="w-3.5 h-3.5" />
                       <span>{meta.label}</span>
                     </span>
-                    <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-600">
+                    <span className="inline-flex items-center gap-1 text-xs font-medium text-[#64748B] tabular-nums">
                       <Clock className="w-3.5 h-3.5" />~{r.estimated_duration_mins} mins
                     </span>
                   </div>
 
-                  <div>
-                    <p className="text-xs font-bold text-slate-500">
-                      {r.origin_name} → {r.dest_name}
-                    </p>
-                    <h3 className="text-lg font-black text-[#0F172A]">{r.route_label}</h3>
-                  </div>
-
-                  <div className="rounded-2xl bg-[#FAF9F6] border border-slate-200 p-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <p className="text-[11px] font-black uppercase text-[#059669]">
-                        Estimated Fair Fare (Not Official Tariff)
+                      <p className="text-xs font-medium text-[#64748B]">
+                        {r.origin_name} → {r.dest_name}
                       </p>
-                      <p className="text-2xl font-black text-[#059669]">
+                      <h3 className="text-base sm:text-lg font-semibold text-[#17212B] mt-0.5">
+                        {r.route_label}
+                      </h3>
+                    </div>
+
+                    <div className="sm:text-right">
+                      <p className="text-[11px] font-medium text-[#64748B]">
+                        Estimated Fair Fare
+                      </p>
+                      <p className="text-xl sm:text-2xl font-bold text-[#16845B] tabular-nums">
                         {r.estimated_fare_min !== null && r.estimated_fare_max !== null
                           ? `₹${r.estimated_fare_min} – ₹${r.estimated_fare_max}`
-                          : 'Fare not verified'}
+                          : 'Not verified'}
                       </p>
+                      {r.overcharge_warning_above && (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#DC4545] mt-0.5">
+                          <AlertTriangle className="w-3 h-3" />
+                          Alert above ₹{r.overcharge_warning_above}
+                        </span>
+                      )}
                     </div>
-                    {r.overcharge_warning_above && (
-                      <span className="inline-flex items-center gap-1 rounded-xl bg-red-100 border border-red-400 px-2.5 py-1 text-xs font-black text-[#DC2626]">
-                        <AlertTriangle className="w-4 h-4" />
-                        Warn &gt; ₹{r.overcharge_warning_above}
-                      </span>
+                  </div>
+
+                  <div className="rounded-xl bg-[#F7F8FA] border border-slate-200 px-3 py-2.5 space-y-1 text-xs">
+                    <p className="flex items-start gap-2 font-medium text-[#17212B]">
+                      <MapPin className="w-3.5 h-3.5 text-[#D97706] shrink-0 mt-0.5" />
+                      <span>{language === 'en' ? r.boarding_location : r.boarding_location_hi}</span>
+                    </p>
+                    {r.intermediate_stops?.length > 0 && !easyMode && (
+                      <p className="text-[#64748B] pl-5.5">
+                        Via: {r.intermediate_stops.join(' → ')}
+                      </p>
                     )}
                   </div>
 
-                  {r.intermediate_stops?.length > 0 && !easyMode && (
-                    <p className="text-xs font-bold text-slate-600">
-                      Stops: {r.intermediate_stops.join(' → ')}
-                    </p>
-                  )}
-
-                  <div className="flex items-start gap-2 text-xs bg-amber-50/70 rounded-xl p-2.5 border border-amber-200">
-                    <MapPin className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
-                    <span className="font-bold text-[#0F172A]">
-                      {language === 'en' ? r.boarding_location : r.boarding_location_hi}
-                    </span>
-                  </div>
-
                   <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openDriverCard(r)}
+                      className={`inline-flex items-center justify-center gap-2 rounded-xl bg-[#142A43] hover:bg-[#1e3a5f] text-white font-semibold px-4 transition-colors ${
+                        easyMode ? 'min-h-[52px] text-base' : 'min-h-[38px] text-xs sm:text-sm'
+                      }`}
+                    >
+                      <span>{language === 'en' ? 'Show Driver' : 'ड्राइवर को दिखाएं'}</span>
+                    </button>
+
                     <SpeakButton
                       id={`rt-spk-${r.id}`}
                       text={r.audio_script_hi}
                       uiLang={language}
                       easyMode={easyMode}
                     />
-                    <button
-                      type="button"
-                      onClick={() => openDriverCard(r)}
-                      className="rounded-2xl bg-[#0F172A] text-amber-300 px-4 py-2 text-xs sm:text-sm font-black"
-                    >
-                      📱 {language === 'en' ? 'Show Driver' : 'ड्राइवर को दिखाएं'}
-                    </button>
+
                     <button
                       type="button"
                       onClick={() => setReportingId(reportingId === r.id ? null : r.id)}
-                      className="inline-flex items-center gap-1 rounded-2xl bg-red-50 border border-red-300 text-[#DC2626] px-3 py-2 text-xs font-black"
+                      className="inline-flex items-center gap-1 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-[#DC4545] px-3 py-1.5 text-xs font-medium"
                     >
                       <Flag className="w-3.5 h-3.5" />
-                      <span>Report Fare</span>
+                      <span>Report Overcharge</span>
                     </button>
                   </div>
 
@@ -320,7 +464,7 @@ export function TransitPage({
                         value={askedFare}
                         onChange={(e) => setAskedFare(e.target.value)}
                         placeholder="Asked fare ₹"
-                        className="flex-1 rounded-xl border-2 border-red-300 px-3 py-1.5 text-sm font-bold"
+                        className="flex-1 rounded-xl border border-slate-300 px-3 py-1.5 text-sm"
                       />
                       <button
                         type="button"
@@ -329,7 +473,7 @@ export function TransitPage({
                           setReportingId(null);
                           setAskedFare('');
                         }}
-                        className="rounded-xl bg-[#DC2626] text-white px-4 py-1.5 text-xs font-black"
+                        className="rounded-xl bg-[#DC4545] text-white px-4 py-1.5 text-xs font-semibold"
                       >
                         Submit
                       </button>
@@ -349,10 +493,10 @@ export function TransitPage({
                 key={sc.id}
                 type="button"
                 onClick={() => setStopCat(sc.id)}
-                className={`rounded-xl border px-3 py-1.5 text-xs font-black ${
+                className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
                   stopCat === sc.id
-                    ? 'bg-[#0F172A] text-amber-300 border-[#D97706]'
-                    : 'bg-white text-[#0F172A] border-slate-300'
+                    ? 'bg-[#142A43] text-white border-[#142A43]'
+                    : 'bg-white text-[#17212B] border-slate-200 hover:bg-slate-50'
                 }`}
               >
                 {sc.label}
@@ -360,28 +504,27 @@ export function TransitPage({
             ))}
           </div>
 
-          <div className="space-y-2.5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {filteredStops.map((s) => (
               <article
                 key={s.id}
-                className="rounded-3xl bg-white border-2 border-slate-300 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3"
+                className="rounded-2xl bg-white border border-slate-200 p-4 shadow-[0_1px_2px_rgba(23,33,43,0.04)] flex items-center justify-between gap-3"
               >
-                <div className="space-y-0.5 min-w-[200px] flex-1">
+                <div className="space-y-1 min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="rounded-full bg-amber-100 text-amber-900 px-2.5 py-0.5 text-[11px] font-black uppercase">
+                    <span className="rounded-md bg-slate-100 text-[#142A43] px-2 py-0.5 text-[11px] font-semibold capitalize">
                       {s.stop_category.replace(/_/g, ' ')}
                     </span>
-                    <span className="text-[11px] font-bold text-slate-500">
-                      {s.source} ({s.verification_status})
+                    <span className="text-[11px] text-[#64748B]">
+                      {s.source} ({s.verification_status.replace(/_/g, ' ')})
                     </span>
                   </div>
-                  <h3 className="font-black text-base text-[#0F172A]">{s.stop_name}</h3>
-                  <p className="text-xs text-slate-600">
+                  <h3 className="font-semibold text-sm sm:text-base text-[#17212B] truncate">
+                    {s.stop_name}
+                  </h3>
+                  <p className="text-xs text-[#64748B] truncate">
                     {s.nearby_landmarks || `${s.latitude.toFixed(4)}, ${s.longitude.toFixed(4)}`}
                   </p>
-                  {s.estimated_fare_note && (
-                    <p className="text-[11px] font-bold text-slate-500">{s.estimated_fare_note}</p>
-                  )}
                 </div>
 
                 <button
@@ -389,10 +532,10 @@ export function TransitPage({
                   onClick={() =>
                     onNavigateToCoord({ name: s.stop_name, lat: s.latitude, lng: s.longitude })
                   }
-                  className="inline-flex items-center gap-1.5 rounded-2xl bg-[#0F172A] text-amber-300 px-4 py-2.5 text-xs font-black"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#142A43] hover:bg-[#1e3a5f] text-white px-3.5 py-2 text-xs font-semibold shrink-0"
                 >
-                  <Navigation className="w-4 h-4" />
-                  <span>Navigate Offline</span>
+                  <Navigation className="w-3.5 h-3.5 text-[#D97706]" />
+                  <span>Navigate</span>
                 </button>
               </article>
             ))}

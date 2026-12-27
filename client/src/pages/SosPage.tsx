@@ -1,8 +1,20 @@
-import { Check, PhoneCall, QrCode, ShieldAlert, Trash2, UserCheck, X } from 'lucide-react';
+import {
+  Ambulance,
+  Check,
+  HeartHandshake,
+  Hospital,
+  PhoneCall,
+  QrCode,
+  Shield,
+  ShieldAlert,
+  Trash2,
+  UserCheck,
+  X,
+} from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useState } from 'react';
 import { SpeakButton } from '../components/SpeakButton';
-import type { Helpline, LanguageCode, SosProfile } from '../types';
+import type { Helpline, LanguageCode, SosProfile, TabId } from '../types';
 import { speakText, stopSpeaking } from '../utils/tts';
 
 interface SosPageProps {
@@ -15,6 +27,27 @@ interface SosPageProps {
   onDeleteSosProfile: () => Promise<void>;
   onToggleSaveGpsHistory: () => Promise<void>;
   onOpenHomeConnect: () => void;
+  onNavigate?: (tab: TabId) => void;
+}
+
+function getHelplineDescription(hl: Helpline, lang: LanguageCode): string {
+  if (lang !== 'en') return hl.description_hi;
+  switch (hl.category) {
+    case 'emergency':
+      return `Police, Fire & Medical emergency dispatch (${hl.source}). Availability depends on carrier/signal.`;
+    case 'medical':
+      return `24x7 medical ambulance helpline (${hl.source}).`;
+    case 'police':
+      return `Police & public safety helpline (${hl.source}).`;
+    case 'railway':
+      return `Indian Railways train & passenger enquiry (${hl.source}).`;
+    case 'pilgrim':
+      return `Katra / Vaishno Devi pilgrimage support (${hl.source}). Verify locally.`;
+    case 'traffic':
+      return `J&K Traffic Control & highway status (${hl.source}).`;
+    default:
+      return `${hl.source} public helpline.`;
+  }
 }
 
 export function SosPage({
@@ -27,6 +60,7 @@ export function SosPage({
   onDeleteSosProfile,
   onToggleSaveGpsHistory,
   onOpenHomeConnect,
+  onNavigate,
 }: SosPageProps) {
   const [form, setForm] = useState<SosProfile>(sosProfile);
   const [savedToast, setSavedToast] = useState(false);
@@ -67,72 +101,135 @@ export function SosPage({
 
   return (
     <div className="space-y-6">
-      {/* Emergency 112 Banner (Honest wording — never guarantees dialing without SIM/network) */}
-      <section className="rounded-3xl bg-[#DC2626] text-white p-5 border-4 border-red-950 shadow-xl space-y-3">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white text-[#DC2626] px-3 py-1 text-xs font-black">
-              <ShieldAlert className="w-4 h-4" />
-              ERSS 112 • Subject to Carrier &amp; Tower Availability
-            </span>
-            <h1 className="text-2xl sm:text-3xl font-black mt-2">
-              🆘 {language === 'en' ? 'Emergency SOS & Helplines' : 'आपातकालीन मदद और हेल्पलाइन'}
+      {/* Calm, Immediate Emergency 112 Header Card */}
+      <section className="rounded-2xl bg-white border border-red-200 p-5 shadow-[0_1px_4px_rgba(23,33,43,0.06)] space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1 max-w-xl">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-red-50 border border-red-200 px-3 py-0.5 text-xs font-semibold text-[#DC4545]">
+              <ShieldAlert className="w-3.5 h-3.5" />
+              <span>Official ERSS 112 • J&amp;K Emergency Support</span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#17212B]">
+              {language === 'en' ? 'Emergency Assistance' : 'आपातकालीन सहायता (SOS)'}
             </h1>
-            <p className="text-xs sm:text-sm font-bold text-red-100 mt-1">
-              Note: Emergency call routing without an active SIM depends on device hardware and available tower support; dialing is not guaranteed in zero-coverage zones.
+            <p className="text-xs sm:text-sm text-[#64748B]">
+              Dialing without an active SIM depends on device hardware and available tower support; network calls are not guaranteed in zero-coverage zones.
             </p>
           </div>
           <SpeakButton
             id="sos-intro"
-            text="आपातकाल में 112 या एम्बुलेंस के लिए 108 पर कॉल करें। नीचे आपका ऑफलाइन क्यूआर कार्ड भी है।"
+            text="आपातकाल में 112 या एम्बुलेंस के लिए 108 पर कॉल करें। नीचे आपका ऑफलाइन क्यूआर कार्ड और हेल्पलाइन नंबर भी हैं।"
             uiLang={language}
             easyMode={easyMode}
-            variant="dark"
           />
         </div>
 
         <button
           type="button"
           onClick={() => {
-            const hl112 = helplines.find((h) => h.number === '112');
-            if (hl112) setConfirmDial(hl112);
+            const hl112 = helplines.find((h) => h.number === '112') ?? {
+              id: 'hl-112',
+              title: 'National Emergency Helpline (ERSS)',
+              title_hi: 'आपातकालीन सहायता 112',
+              number: '112',
+              category: 'emergency',
+              description_hi: 'पुलिस, फायर और मेडिकल सहायता',
+              source: 'Official ERSS 112 India',
+              verification_status: 'officially_verified',
+            };
+            setConfirmDial(hl112);
           }}
           data-testid="call-112-btn"
-          className={`w-full inline-flex items-center justify-center gap-3 rounded-2xl bg-white text-[#DC2626] font-black border-b-4 border-red-200 shadow-lg active:scale-95 ${
-            easyMode ? 'min-h-[80px] text-2xl' : 'min-h-[60px] text-xl'
+          className={`w-full inline-flex items-center justify-center gap-3 rounded-2xl bg-[#DC4545] hover:bg-red-600 text-white font-bold shadow-sm transition-colors ${
+            easyMode ? 'min-h-[72px] text-xl' : 'min-h-[56px] text-lg'
           }`}
         >
-          <PhoneCall className="w-7 h-7" />
+          <PhoneCall className="w-5 h-5" />
           <span>CALL 112 EMERGENCY</span>
         </button>
 
-        <button
-          type="button"
-          onClick={onOpenHomeConnect}
-          data-testid="sos-open-home-connect-btn"
-          className="w-full rounded-2xl bg-red-950/70 hover:bg-red-950 border border-red-300 text-white font-black py-2.5 text-sm"
-        >
-          👨‍👩‍👧 Open Home Connect (Trusted Contacts, Call Home &amp; I&apos;m Safe)
-        </button>
+        {/* Four Calm Quick-Access Tiles */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <button
+            type="button"
+            onClick={() => onNavigate?.('hospitals')}
+            className="rounded-xl bg-[#F7F8FA] hover:bg-slate-100 border border-slate-200 p-3 text-left flex flex-col gap-1.5 transition-colors"
+          >
+            <Hospital className="w-4 h-4 text-[#DC4545]" />
+            <span className="text-xs font-semibold text-[#17212B]">Nearby Hospitals</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              const policeHl = helplines.find((h) => h.category === 'police') ?? {
+                id: 'hl-police',
+                title: 'Police Control Room',
+                title_hi: 'पुलिस सहायता',
+                number: '112',
+                category: 'police',
+                description_hi: 'पुलिस सहायता',
+                source: 'J&K Police / ERSS',
+                verification_status: 'officially_verified',
+              };
+              setConfirmDial(policeHl);
+            }}
+            className="rounded-xl bg-[#F7F8FA] hover:bg-slate-100 border border-slate-200 p-3 text-left flex flex-col gap-1.5 transition-colors"
+          >
+            <Shield className="w-4 h-4 text-[#142A43]" />
+            <span className="text-xs font-semibold text-[#17212B]">Police Assistance</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              const ambHl = helplines.find((h) => h.number === '108') ?? {
+                id: 'hl-108',
+                title: 'Ambulance Service',
+                title_hi: 'एम्बुलेंस 108',
+                number: '108',
+                category: 'medical',
+                description_hi: 'आपातकालीन एम्बुलेंस सेवा',
+                source: 'J&K National Health Mission',
+                verification_status: 'officially_verified',
+              };
+              setConfirmDial(ambHl);
+            }}
+            className="rounded-xl bg-[#F7F8FA] hover:bg-slate-100 border border-slate-200 p-3 text-left flex flex-col gap-1.5 transition-colors"
+          >
+            <Ambulance className="w-4 h-4 text-[#16845B]" />
+            <span className="text-xs font-semibold text-[#17212B]">Ambulance (108)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenHomeConnect}
+            data-testid="sos-open-home-connect-btn"
+            className="rounded-xl bg-[#F7F8FA] hover:bg-slate-100 border border-slate-200 p-3 text-left flex flex-col gap-1.5 transition-colors"
+          >
+            <HeartHandshake className="w-4 h-4 text-[#D97706]" />
+            <span className="text-xs font-semibold text-[#17212B]">Emergency Contacts</span>
+          </button>
+        </div>
       </section>
 
-      {/* Personal Offline Emergency QR Card (Local Only + Clear Delete Profile) */}
-      <section className="rounded-3xl bg-white border-2 border-[#0F172A] p-4 sm:p-5 shadow-md space-y-4">
+      {/* Personal Offline Emergency QR Card */}
+      <section className="rounded-2xl bg-white border border-slate-200 p-4 sm:p-5 shadow-[0_1px_3px_rgba(23,33,43,0.05)] space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-lg font-black text-[#0F172A] flex items-center gap-2">
-              <QrCode className="w-5 h-5 text-[#D97706]" />
-              <span>Local Emergency QR Card (Never Sent to Server)</span>
+            <h2 className="text-base sm:text-lg font-semibold text-[#17212B] flex items-center gap-2">
+              <QrCode className="w-4 h-4 text-[#D97706]" />
+              <span>Emergency QR Card (Stored Locally)</span>
             </h2>
-            <p className="text-xs text-slate-600 font-medium">
-              Stored privately in your browser IndexedDB only. Generated 100% client-side.
+            <p className="text-xs text-[#64748B]">
+              Saved only in your browser IndexedDB and generated offline without sending data to any server.
             </p>
           </div>
           <button
             type="button"
             onClick={onDeleteSosProfile}
             data-testid="delete-sos-btn"
-            className="inline-flex items-center gap-1 rounded-xl bg-red-50 border border-red-300 text-[#DC2626] px-3 py-1.5 text-xs font-black"
+            className="inline-flex items-center gap-1 rounded-xl bg-white border border-slate-200 hover:bg-red-50 text-[#DC4545] px-3 py-1.5 text-xs font-semibold"
           >
             <Trash2 className="w-3.5 h-3.5" />
             <span>Delete Profile</span>
@@ -147,7 +244,7 @@ export function SosPage({
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               placeholder="Your Name"
               data-testid="sos-name-input"
-              className="w-full rounded-xl border-2 border-slate-300 px-3 py-2 text-sm font-bold"
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
             />
             <div className="grid grid-cols-2 gap-2">
               <input
@@ -156,12 +253,12 @@ export function SosPage({
                 onChange={(e) => setForm({ ...form, emergency_phone: e.target.value })}
                 placeholder="Family Phone"
                 data-testid="sos-phone-input"
-                className="w-full rounded-xl border-2 border-slate-300 px-3 py-2 text-sm font-bold"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm tabular-nums"
               />
               <select
                 value={form.blood_group}
                 onChange={(e) => setForm({ ...form, blood_group: e.target.value })}
-                className="w-full rounded-xl border-2 border-slate-300 px-3 py-2 text-sm font-bold bg-white"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white"
               >
                 {['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'].map((bg) => (
                   <option key={bg} value={bg}>
@@ -175,55 +272,58 @@ export function SosPage({
               value={form.destination}
               onChange={(e) => setForm({ ...form, destination: e.target.value })}
               placeholder="Destination (e.g. Katra)"
-              className="w-full rounded-xl border-2 border-slate-300 px-3 py-2 text-sm font-bold"
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
             />
             <input
               type="text"
               value={form.medical_note}
               onChange={(e) => setForm({ ...form, medical_note: e.target.value })}
               placeholder="Optional medical / allergy note"
-              className="w-full rounded-xl border-2 border-slate-300 px-3 py-2 text-sm font-bold"
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
             />
             <button
               type="submit"
               data-testid="save-sos-btn"
-              className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#059669] text-white font-black py-3 text-sm"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#16845B] hover:bg-[#126b4a] text-white font-semibold py-2.5 text-sm transition-colors"
             >
               {savedToast ? <Check className="w-4 h-4" /> : <UserCheck className="w-4 h-4" />}
-              <span>{savedToast ? 'Saved Locally in IndexedDB!' : 'Save Local Emergency Card'}</span>
+              <span>{savedToast ? 'Saved Locally in IndexedDB' : 'Save Local Emergency Card'}</span>
             </button>
           </form>
 
-          <div className="rounded-3xl bg-[#FAF9F6] border-2 border-slate-300 p-4 flex flex-col items-center text-center gap-2.5">
-            <div data-testid="sos-qr-container" className="bg-white p-3 rounded-2xl border-2 border-[#0F172A]">
-              <QRCodeSVG value={qrPayload} size={168} level="M" />
+          <div className="rounded-xl bg-[#F7F8FA] border border-slate-200 p-4 flex flex-col items-center text-center gap-3">
+            <div
+              data-testid="sos-qr-container"
+              className="bg-white p-3 rounded-xl border border-slate-200"
+            >
+              <QRCodeSVG value={qrPayload} size={160} level="M" />
             </div>
-            <p className="text-xs font-black text-[#0F172A]">
+            <p className="text-xs font-medium text-[#17212B]">
               {form.name || 'Traveler'} • {form.blood_group} • {form.emergency_phone || 'No phone'}
             </p>
             <button
               type="button"
               onClick={() => setFullscreenQr(true)}
               data-testid="show-helper-qr-btn"
-              className="w-full rounded-2xl bg-[#0F172A] text-amber-300 font-black py-2.5 text-sm"
+              className="w-full rounded-xl bg-[#142A43] hover:bg-[#1e3a5f] text-white font-semibold py-2.5 text-xs sm:text-sm transition-colors"
             >
-              📱 Show to Helper (Fullscreen QR)
+              Show Fullscreen QR to Helper
             </button>
           </div>
         </div>
 
-        {/* Privacy Control for GNSS History */}
-        <div className="pt-2 border-t border-slate-200 flex items-center justify-between gap-2 text-xs">
-          <span className="font-bold text-slate-700">
-            Save local GNSS location history on device (off by default):
+        {/* Privacy Control */}
+        <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+          <span className="font-medium text-[#64748B]">
+            Save local GNSS location history on device (disabled by default)
           </span>
           <button
             type="button"
             onClick={onToggleSaveGpsHistory}
-            className={`rounded-full px-3 py-1 font-black border ${
+            className={`rounded-full px-3 py-1 font-semibold border transition-colors ${
               saveGpsHistory
-                ? 'bg-[#059669] text-white border-emerald-800'
-                : 'bg-slate-100 text-slate-700 border-slate-300'
+                ? 'bg-[#16845B] text-white border-[#16845B]'
+                : 'bg-[#F7F8FA] text-[#64748B] border-slate-200'
             }`}
           >
             {saveGpsHistory ? 'Enabled' : 'Disabled'}
@@ -231,39 +331,40 @@ export function SosPage({
         </div>
       </section>
 
-      {/* Candidate & Verified Helplines */}
+      {/* Public & Verified Helplines */}
       <section className="space-y-3">
-        <h2 className="text-lg font-black text-[#0F172A]">
-          📞 Public &amp; Candidate Helplines (Verify Locally)
+        <h2 className="text-base sm:text-lg font-semibold text-[#17212B]">
+          Public &amp; Candidate Helplines
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {helplines.map((hl) => (
             <div
               key={hl.id}
-              className="rounded-3xl bg-white border-2 border-slate-300 p-4 shadow-sm flex flex-col justify-between gap-3"
+              className="rounded-2xl bg-white border border-slate-200 p-4 shadow-[0_1px_2px_rgba(23,33,43,0.04)] flex flex-col justify-between gap-3"
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-black uppercase px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                  <span className="text-[11px] font-semibold capitalize px-2 py-0.5 rounded-md bg-slate-100 text-[#142A43]">
                     {hl.category}
                   </span>
-                  <span className="text-[10px] font-bold text-slate-500">
+                  <span className="text-[11px] text-[#64748B]">
                     {hl.verification_status.replace(/_/g, ' ')}
                   </span>
                 </div>
-                <h3 className="font-black text-base text-[#0F172A] mt-1">
+                <h3 className="font-semibold text-sm sm:text-base text-[#17212B] mt-1.5">
                   {language === 'en' ? hl.title : hl.title_hi}
                 </h3>
-                <p className="text-xs text-slate-600 mt-0.5">{hl.description_hi}</p>
-                <p className="text-[10px] text-slate-500 mt-1">Source: {hl.source}</p>
+                <p className="text-xs text-[#64748B] mt-0.5">
+                  {getHelplineDescription(hl, language)}
+                </p>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setConfirmDial(hl)}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#059669] text-white font-black py-2.5 text-sm"
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#16845B] hover:bg-[#126b4a] text-white font-semibold py-2 text-sm tabular-nums transition-colors"
                 >
-                  <PhoneCall className="w-4 h-4" />
+                  <PhoneCall className="w-3.5 h-3.5" />
                   <span>{hl.number}</span>
                 </button>
                 <SpeakButton
@@ -278,33 +379,29 @@ export function SosPage({
         </div>
       </section>
 
-      {/* Click-to-call visible confirmation dialog */}
+      {/* Call Confirmation Modal */}
       {confirmDial && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
-        >
-          <div className="bg-white rounded-3xl border-2 border-[#0F172A] max-w-sm w-full p-5 space-y-4 text-center">
-            <h3 className="text-lg font-black text-[#0F172A]">Confirm Phone Call</h3>
-            <p className="text-sm font-bold text-slate-700">
-              Dial <span className="text-[#DC2626] font-black">{confirmDial.number}</span> ({confirmDial.title})?
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 max-w-sm w-full p-5 space-y-4 text-center shadow-xl">
+            <h3 className="text-base font-bold text-[#17212B]">Confirm Phone Call</h3>
+            <p className="text-sm text-[#64748B]">
+              Dial <strong className="text-[#DC4545] tabular-nums">{confirmDial.number}</strong> ({confirmDial.title})?
             </p>
-            <p className="text-xs text-slate-500">
-              Source: {confirmDial.source}. Calling requires compatible device &amp; network availability.
+            <p className="text-xs text-[#64748B]">
+              Source: {confirmDial.source}. Calling depends on cellular availability.
             </p>
             <div className="flex gap-2">
               <button
                 type="button"
                 onClick={() => setConfirmDial(null)}
-                className="flex-1 rounded-2xl border-2 border-slate-300 py-2.5 text-sm font-black"
+                className="flex-1 rounded-xl border border-slate-200 py-2 text-sm font-semibold"
               >
                 Cancel
               </button>
               <a
                 href={`tel:${confirmDial.number.replace(/[^+\d]/g, '')}`}
                 onClick={() => setConfirmDial(null)}
-                className="flex-1 rounded-2xl bg-[#DC2626] text-white py-2.5 text-sm font-black inline-flex items-center justify-center gap-1.5"
+                className="flex-1 rounded-xl bg-[#DC4545] text-white py-2 text-sm font-semibold inline-flex items-center justify-center gap-1.5"
               >
                 <PhoneCall className="w-4 h-4" />
                 <span>Dial Now</span>
@@ -316,36 +413,34 @@ export function SosPage({
 
       {/* Fullscreen QR Modal */}
       {fullscreenQr && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 bg-[#0F172A] text-white p-5 flex flex-col justify-between overflow-y-auto"
-        >
-          <div className="flex items-center justify-between">
-            <span className="rounded-full bg-[#DC2626] px-3 py-1 text-xs font-black">
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-[#142A43] text-white p-5 flex flex-col justify-between overflow-y-auto">
+          <div className="flex items-center justify-between max-w-md w-full mx-auto">
+            <span className="rounded-full bg-[#DC4545] px-3 py-1 text-xs font-semibold">
               OFFLINE EMERGENCY QR
             </span>
             <button
               type="button"
               onClick={() => setFullscreenQr(false)}
-              className="inline-flex items-center gap-1 rounded-2xl bg-slate-800 px-4 py-2 text-sm font-black"
+              className="inline-flex items-center gap-1 rounded-xl bg-white/10 hover:bg-white/20 px-4 py-2 text-sm font-semibold"
             >
               <X className="w-4 h-4" />
               <span>Close</span>
             </button>
           </div>
-          <div className="my-auto py-4 flex flex-col items-center text-center gap-4 max-w-md mx-auto">
-            <p className="text-xl font-black text-amber-300">
-              मेरा सिम नहीं चल रहा, कृपया इस नंबर पर मेरे परिवार को कॉल कर दें 🙏
+          <div className="my-auto py-4 flex flex-col items-center text-center gap-4 max-w-md w-full mx-auto">
+            <p className="text-xl font-bold text-white">
+              मेरा सिम नहीं चल रहा, कृपया इस नंबर पर मेरे परिवार को कॉल कर दें
             </p>
-            <div className="bg-white p-4 rounded-3xl border-4 border-amber-400">
+            <div className="bg-white p-4 rounded-2xl">
               <QRCodeSVG value={qrPayload} size={220} level="M" />
             </div>
-            <div className="w-full rounded-2xl bg-slate-800 border-2 border-emerald-500 p-4">
-              <p className="text-xs font-black uppercase text-emerald-400">Family Contact</p>
-              <p className="text-3xl font-black">{form.emergency_phone || 'Not Set'}</p>
-              <p className="text-sm text-slate-300">
-                {form.name || 'Traveler'} • Blood: {form.blood_group}
+            <div className="w-full rounded-xl bg-white/10 border border-white/15 p-4">
+              <p className="text-xs font-semibold uppercase text-emerald-300">Family Contact</p>
+              <p className="text-2xl font-bold tabular-nums mt-0.5">
+                {form.emergency_phone || 'Not Set'}
+              </p>
+              <p className="text-sm text-slate-300 mt-1">
+                {form.name || 'Traveler'} • Blood Group: {form.blood_group}
               </p>
             </div>
           </div>
@@ -354,6 +449,7 @@ export function SosPage({
             text="मेरा सिम नहीं चल रहा है। कृपया यह क्यूआर कोड स्कैन करके मेरे परिवार को फोन लगा दें।"
             uiLang={language}
             easyMode={true}
+            variant="amber"
             className="w-full max-w-md mx-auto"
           />
         </div>

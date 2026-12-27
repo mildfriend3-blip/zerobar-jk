@@ -4,7 +4,6 @@ import {
   CheckCircle2,
   Copy,
   EyeOff,
-  HeartHandshake,
   LocateFixed,
   MapPin,
   MessageSquare,
@@ -13,12 +12,9 @@ import {
   QrCode,
   Send,
   Share2,
-  ShieldAlert,
   Star,
   Trash2,
   UserPlus,
-  Wifi,
-  WifiOff,
   X,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
@@ -117,6 +113,10 @@ export function HomeConnectPage({
     () => outbox.filter((m) => m.status === 'opened_external_app'),
     [outbox]
   );
+  const confirmedSent = useMemo(
+    () => outbox.filter((m) => m.status === 'user_confirmed_sent'),
+    [outbox]
+  );
 
   const qrPayload = useMemo(
     () =>
@@ -178,7 +178,7 @@ export function HomeConnectPage({
     } else {
       setActiveComposer({ type, body, recipient });
       setActionNotice(
-        'Message prepared. Choose SMS, WhatsApp, or Native Share below and confirm after sending.'
+        'Message prepared. Choose SMS, WhatsApp, or Native Share below and confirm once sent.'
       );
     }
   }
@@ -204,7 +204,6 @@ export function HomeConnectPage({
           text: body,
         });
       } catch {
-        // User cancelled native share sheet
         return;
       }
     } else if (channel === 'sms') {
@@ -228,220 +227,230 @@ export function HomeConnectPage({
     }
     await onRefreshContactsAndOutbox();
     setActionNotice(
-      'External app opened. Please tap "Confirm Sent" once you complete sending the message.'
+      'External app opened. Tap "Confirm Sent" after you finish sending the message.'
     );
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-black text-[#0F172A] flex items-center gap-2">
-            <HeartHandshake className="w-6 h-6 text-[#D97706]" />
-            <span>
-              {language === 'en' ? 'Home Connect & Traveler Safety' : 'होम कनेक्ट और यात्री सुरक्षा'}
-            </span>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#17212B]">
+            {language === 'en' ? 'Stay Connected With Home' : 'परिवार से जुड़े रहें'}
           </h1>
-          <p className="text-xs sm:text-sm text-slate-600 font-medium">
-            Family check-ins, location sharing, offline message preparation &amp; privacy QR. Contacts stay 100% local.
+          <p className="text-sm text-[#64748B] mt-0.5">
+            One-tap family calls, location check-ins, offline message preparation &amp; emergency QR. Contacts remain local on device.
           </p>
         </div>
         <SpeakButton
           id="hc-intro"
-          text="यहाँ से आप अपने परिवार को कॉल कर सकते हैं, लोकेशन भेज सकते हैं, आई एम सेफ संदेश तैयार कर सकते हैं या 112 मदद ले सकते हैं।"
+          text="यहाँ से आप अपने परिवार को कॉल कर सकते हैं, लोकेशन भेज सकते हैं, आई एम सेफ संदेश तैयार कर सकते हैं या आपात मदद ले सकते हैं।"
           uiLang={language}
           easyMode={easyMode}
         />
       </div>
 
-      {/* Safety Telemetry Strip: GNSS, Last Update, Connectivity, Message Delivery State */}
+      {/* Location & Honest Delivery Status Bar */}
       <section
         data-testid="safety-telemetry-card"
-        className="rounded-3xl bg-[#0F172A] text-white border-2 border-[#D97706] p-4 shadow-md space-y-3"
+        className="rounded-2xl bg-white border border-slate-200 p-4 shadow-[0_1px_3px_rgba(23,33,43,0.05)] grid grid-cols-1 md:grid-cols-2 gap-4"
       >
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-          <div className="rounded-2xl bg-slate-800/90 border border-slate-700 p-3 space-y-1">
-            <div className="flex items-center justify-between">
-              <span className="font-black uppercase text-amber-300">Current GNSS Location</span>
-              <button
-                type="button"
-                onClick={onRequestGnss}
-                className="inline-flex items-center gap-1 rounded-lg bg-slate-700 hover:bg-slate-600 px-2 py-0.5 text-[11px] font-bold"
-              >
-                <LocateFixed className="w-3 h-3" />
-                <span>Refresh</span>
-              </button>
-            </div>
-            {gnssFix ? (
-              <>
-                <p className="font-black text-sm text-white">
-                  {gnssFix.lat.toFixed(5)}, {gnssFix.lng.toFixed(5)} (±{gnssFix.accuracy}m)
-                </p>
-                <p className="text-slate-300">Nearest: {nearestLandmark}</p>
-                <p className="text-[11px] text-slate-400">
-                  Last update: {new Date(gnssFix.timestamp).toLocaleTimeString()}
-                </p>
-              </>
-            ) : (
-              <p className="text-amber-200 font-bold">
-                GPS LOCATION UNAVAILABLE — Tap Refresh outdoors for GNSS fix.
-              </p>
-            )}
+        <div className="space-y-1">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+              Current GNSS Location
+            </span>
+            <button
+              type="button"
+              onClick={onRequestGnss}
+              className="inline-flex items-center gap-1 rounded-lg bg-[#F7F8FA] hover:bg-slate-100 border border-slate-200 px-2.5 py-1 text-xs font-semibold text-[#142A43]"
+            >
+              <LocateFixed className="w-3.5 h-3.5" />
+              <span>Locate</span>
+            </button>
           </div>
-
-          <div className="rounded-2xl bg-slate-800/90 border border-slate-700 p-3 space-y-1.5">
-            <div className="flex items-center justify-between">
-              <span className="font-black uppercase text-amber-300">Connectivity &amp; Delivery</span>
-              {isEffectiveOffline ? (
-                <span className="inline-flex items-center gap-1 text-red-300 font-black">
-                  <WifiOff className="w-3.5 h-3.5" /> OFFLINE
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 text-emerald-400 font-black">
-                  <Wifi className="w-3.5 h-3.5" /> ONLINE
-                </span>
-              )}
-            </div>
-
-            {waitingMessages.length > 0 ? (
-              <p
-                data-testid="delivery-state-badge"
-                className="rounded-xl bg-red-950/90 border border-red-500 px-2.5 py-1.5 text-xs font-black text-red-200"
-              >
-                MESSAGE NOT SENT — WAITING FOR NETWORK ({waitingMessages.length} queued)
+          {gnssFix ? (
+            <>
+              <p className="text-sm font-semibold text-[#17212B] tabular-nums">
+                {gnssFix.lat.toFixed(5)}, {gnssFix.lng.toFixed(5)} (±{gnssFix.accuracy}m)
               </p>
-            ) : unconfirmedOpened.length > 0 ? (
-              <p
-                data-testid="delivery-state-badge"
-                className="rounded-xl bg-amber-950/80 border border-amber-500 px-2.5 py-1.5 text-xs font-black text-amber-200"
-              >
-                {unconfirmedOpened.length} message(s) opened externally — awaiting your confirmation
+              <p className="text-xs text-[#64748B]">
+                Near: {nearestLandmark} • Updated {new Date(gnssFix.timestamp).toLocaleTimeString()}
               </p>
-            ) : (
-              <p
-                data-testid="delivery-state-badge"
-                className="rounded-xl bg-emerald-950/70 border border-emerald-600 px-2.5 py-1.5 text-xs font-bold text-emerald-200"
-              >
-                {isEffectiveOffline
-                  ? 'Offline Ready: Messages prepared now will queue safely until network returns.'
-                  : 'Ready to send via SMS, WhatsApp, or Native Share.'}
-              </p>
-            )}
-          </div>
+            </>
+          ) : (
+            <p className="text-sm font-medium text-[#64748B]">
+              GPS LOCATION UNAVAILABLE — Tap Locate outdoors to include live coordinates.
+            </p>
+          )}
         </div>
 
-        {/* Auto-Offer Send Banner when Connectivity Returns with Queued Messages */}
-        {!isEffectiveOffline && waitingMessages.length > 0 && (
-          <div
-            data-testid="network-returned-send-prompt"
-            className="rounded-2xl bg-[#059669] border-2 border-emerald-200 p-3 flex flex-wrap items-center justify-between gap-2"
-          >
-            <span className="text-xs sm:text-sm font-black text-white">
-              📶 Connectivity detected! {waitingMessages.length} prepared message(s) waiting in your outbox to send now.
-            </span>
-            <a
-              href="#home-connect-outbox"
-              className="rounded-xl bg-white text-[#059669] px-3 py-1.5 text-xs font-black"
+        <div className="space-y-1.5 md:border-l md:border-slate-100 md:pl-4">
+          <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B] block">
+            Connectivity &amp; Delivery Status
+          </span>
+          {waitingMessages.length > 0 ? (
+            <div
+              data-testid="delivery-state-badge"
+              className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-semibold ${
+                isEffectiveOffline
+                  ? 'bg-slate-100 text-[#64748B] border-slate-300'
+                  : 'bg-amber-50 text-amber-900 border-amber-200'
+              }`}
             >
-              Review &amp; Send
-            </a>
-          </div>
-        )}
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  isEffectiveOffline ? 'bg-[#64748B]' : 'bg-[#D97706]'
+                }`}
+              />
+              <span>
+                MESSAGE NOT SENT — WAITING FOR NETWORK ({waitingMessages.length} queued)
+              </span>
+            </div>
+          ) : unconfirmedOpened.length > 0 ? (
+            <div
+              data-testid="delivery-state-badge"
+              className="inline-flex items-center gap-2 rounded-xl border bg-amber-50 text-amber-900 border-amber-200 px-3 py-1.5 text-xs font-semibold"
+            >
+              <span className="w-2 h-2 rounded-full bg-[#D97706]" />
+              <span>{unconfirmedOpened.length} message(s) pending confirmation</span>
+            </div>
+          ) : confirmedSent.length > 0 ? (
+            <div
+              data-testid="delivery-state-badge"
+              className="inline-flex items-center gap-2 rounded-xl border bg-emerald-50 text-[#16845B] border-emerald-200 px-3 py-1.5 text-xs font-semibold"
+            >
+              <span className="w-2 h-2 rounded-full bg-[#16845B]" />
+              <span>{confirmedSent.length} check-in(s) confirmed delivered</span>
+            </div>
+          ) : (
+            <div
+              data-testid="delivery-state-badge"
+              className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-semibold ${
+                isEffectiveOffline
+                  ? 'bg-slate-100 text-[#64748B] border-slate-300'
+                  : 'bg-emerald-50 text-[#16845B] border-emerald-200'
+              }`}
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  isEffectiveOffline ? 'bg-[#64748B]' : 'bg-[#16845B]'
+                }`}
+              />
+              <span>
+                {isEffectiveOffline
+                  ? 'Communication unavailable offline — messages queue locally'
+                  : 'Ready to send via SMS, WhatsApp, or Native Share'}
+              </span>
+            </div>
+          )}
+        </div>
       </section>
+
+      {!isEffectiveOffline && waitingMessages.length > 0 && (
+        <div
+          data-testid="network-returned-send-prompt"
+          className="rounded-2xl bg-amber-50 border border-amber-200 p-3.5 flex flex-wrap items-center justify-between gap-2"
+        >
+          <span className="text-xs sm:text-sm font-semibold text-[#17212B]">
+            Connectivity restored — {waitingMessages.length} prepared message(s) are waiting in your outbox to send.
+          </span>
+          <a
+            href="#home-connect-outbox"
+            className="rounded-xl bg-[#142A43] text-white px-3.5 py-1.5 text-xs font-semibold"
+          >
+            Review &amp; Send
+          </a>
+        </div>
+      )}
 
       {actionNotice && (
         <div
           data-testid="hc-action-notice"
-          className="rounded-2xl bg-amber-50 border-2 border-[#D97706] px-4 py-2.5 text-xs sm:text-sm font-black text-[#0F172A] flex items-center justify-between gap-2"
+          className="rounded-2xl bg-slate-100 border border-slate-200 px-4 py-2.5 text-xs sm:text-sm font-medium text-[#17212B] flex items-center justify-between gap-2"
         >
           <span>{actionNotice}</span>
-          <button type="button" onClick={() => setActionNotice(null)}>
-            <X className="w-4 h-4" />
+          <button type="button" onClick={() => setActionNotice(null)} aria-label="Dismiss notice">
+            <X className="w-4 h-4 text-[#64748B]" />
           </button>
         </div>
       )}
 
-      {/* FOUR HUGE SAFETY DASHBOARD BUTTONS */}
-      <section aria-label="Safety Dashboard Primary Actions" className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-        {/* 1. CALL HOME */}
+      {/* FOUR LARGE INVITING SAFETY ACTIONS */}
+      <section aria-label="Home Connect Primary Actions" className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         <button
           type="button"
           onClick={() => {
             if (!primaryContact && !sosProfile.emergency_phone) {
-              setActionNotice('Please add a Trusted Contact below first to enable Call Home.');
+              setActionNotice('Please add a Trusted Contact below first to enable Call Family.');
               return;
             }
             setConfirmCallHomeModal(true);
           }}
           data-testid="hc-btn-call-home"
-          className={`rounded-3xl bg-[#0F172A] hover:bg-slate-800 text-white border-b-[6px] border-slate-950 p-5 text-left flex items-center justify-between gap-3 shadow-md active:scale-95 ${
-            easyMode ? 'min-h-[104px]' : 'min-h-[88px]'
+          className={`rounded-2xl bg-[#142A43] hover:bg-[#1c395b] text-white p-5 text-left flex items-center justify-between gap-4 shadow-sm transition-colors ${
+            easyMode ? 'min-h-[100px]' : 'min-h-[86px]'
           }`}
         >
           <div>
-            <span className="text-[11px] font-black uppercase text-amber-300 tracking-wider">
+            <span className="text-xs font-medium text-amber-300">
               {primaryContact
                 ? `${primaryContact.name} (${primaryContact.relationship})`
-                : 'Add Contact Below'}
+                : 'Add Primary Contact'}
             </span>
-            <h2 className="text-xl sm:text-2xl font-black mt-0.5">CALL HOME</h2>
-            <p className="text-xs text-slate-300 font-semibold">
-              {primaryContact?.phone || sosProfile.emergency_phone || 'No primary number set'}
+            <h2 className="text-lg sm:text-xl font-bold mt-0.5">Call Family</h2>
+            <p className="text-xs text-slate-300 tabular-nums mt-0.5">
+              {primaryContact?.phone || sosProfile.emergency_phone || 'No primary phone saved'}
             </p>
           </div>
-          <span className="w-14 h-14 rounded-2xl bg-[#D97706] text-[#0F172A] flex items-center justify-center shrink-0">
-            <PhoneCall className="w-7 h-7" />
+          <span className="w-12 h-12 rounded-xl bg-white/10 text-amber-300 flex items-center justify-center shrink-0">
+            <PhoneCall className="w-6 h-6" />
           </span>
         </button>
 
-        {/* 2. SHARE MY LOCATION */}
         <button
           type="button"
           onClick={() => handlePrepareSafetyAction('share_location')}
           data-testid="hc-btn-share-location"
-          className={`rounded-3xl bg-sky-700 hover:bg-sky-800 text-white border-b-[6px] border-sky-950 p-5 text-left flex items-center justify-between gap-3 shadow-md active:scale-95 ${
-            easyMode ? 'min-h-[104px]' : 'min-h-[88px]'
+          className={`rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 p-5 text-left flex items-center justify-between gap-4 shadow-[0_1px_3px_rgba(23,33,43,0.05)] transition-colors ${
+            easyMode ? 'min-h-[100px]' : 'min-h-[86px]'
           }`}
         >
           <div>
-            <span className="text-[11px] font-black uppercase text-sky-200 tracking-wider">
-              One-Time Position + OSM Link
-            </span>
-            <h2 className="text-xl sm:text-2xl font-black mt-0.5">SHARE MY LOCATION</h2>
-            <p className="text-xs text-sky-100 font-semibold">
-              SMS, WhatsApp, Native Share or Queue Offline
+            <span className="text-xs font-medium text-[#64748B]">GNSS + OpenStreetMap Link</span>
+            <h2 className="text-lg sm:text-xl font-bold text-[#17212B] mt-0.5">
+              Share My Location
+            </h2>
+            <p className="text-xs text-[#64748B] mt-0.5">
+              Send via SMS, WhatsApp or queue offline
             </p>
           </div>
-          <span className="w-14 h-14 rounded-2xl bg-white text-sky-800 flex items-center justify-center shrink-0">
-            <MapPin className="w-7 h-7" />
+          <span className="w-12 h-12 rounded-xl bg-slate-100 text-[#142A43] flex items-center justify-center shrink-0">
+            <MapPin className="w-6 h-6" />
           </span>
         </button>
 
-        {/* 3. I'M SAFE */}
         <button
           type="button"
           onClick={() => handlePrepareSafetyAction('im_safe')}
           data-testid="hc-btn-im-safe"
-          className={`rounded-3xl bg-[#059669] hover:bg-emerald-700 text-white border-b-[6px] border-emerald-950 p-5 text-left flex items-center justify-between gap-3 shadow-md active:scale-95 ${
-            easyMode ? 'min-h-[104px]' : 'min-h-[88px]'
+          className={`rounded-2xl bg-[#16845B] hover:bg-[#126b4a] text-white p-5 text-left flex items-center justify-between gap-4 shadow-sm transition-colors ${
+            easyMode ? 'min-h-[100px]' : 'min-h-[86px]'
           }`}
         >
           <div>
-            <span className="text-[11px] font-black uppercase text-emerald-100 tracking-wider">
-              Family Check-In
-            </span>
-            <h2 className="text-xl sm:text-2xl font-black mt-0.5">I&apos;M SAFE</h2>
-            <p className="text-xs text-emerald-100 font-semibold">
-              Prepare &amp; send safe arrival check-in
+            <span className="text-xs font-medium text-emerald-100">Arrival Check-In</span>
+            <h2 className="text-lg sm:text-xl font-bold mt-0.5">I&apos;m Safe</h2>
+            <p className="text-xs text-emerald-100 mt-0.5">
+              Reassure family with timestamp &amp; place
             </p>
           </div>
-          <span className="w-14 h-14 rounded-2xl bg-white text-[#059669] flex items-center justify-center shrink-0">
-            <CheckCircle2 className="w-7 h-7" />
+          <span className="w-12 h-12 rounded-xl bg-white/15 text-white flex items-center justify-center shrink-0">
+            <CheckCircle2 className="w-6 h-6" />
           </span>
         </button>
 
-        {/* 4. EMERGENCY SOS */}
         <button
           type="button"
           onClick={async () => {
@@ -449,60 +458,54 @@ export function HomeConnectPage({
             setConfirm112Modal(true);
           }}
           data-testid="hc-btn-emergency-sos"
-          className={`rounded-3xl bg-[#DC2626] hover:bg-red-700 text-white border-b-[6px] border-red-950 p-5 text-left flex items-center justify-between gap-3 shadow-md active:scale-95 ${
-            easyMode ? 'min-h-[104px]' : 'min-h-[88px]'
+          className={`rounded-2xl bg-[#DC4545] hover:bg-red-600 text-white p-5 text-left flex items-center justify-between gap-4 shadow-sm transition-colors ${
+            easyMode ? 'min-h-[100px]' : 'min-h-[86px]'
           }`}
         >
           <div>
-            <span className="text-[11px] font-black uppercase text-red-100 tracking-wider">
-              112 ERSS + I Need Help Prep
-            </span>
-            <h2 className="text-xl sm:text-2xl font-black mt-0.5">EMERGENCY SOS</h2>
-            <p className="text-xs text-red-100 font-semibold">
-              Call 112 ERSS &amp; prepare Help message
+            <span className="text-xs font-medium text-red-100">112 ERSS + Family Alert</span>
+            <h2 className="text-lg sm:text-xl font-bold mt-0.5">I Need Help</h2>
+            <p className="text-xs text-red-100 mt-0.5">
+              Dial 112 &amp; prepare emergency message
             </p>
           </div>
-          <span className="w-14 h-14 rounded-2xl bg-white text-[#DC2626] flex items-center justify-center shrink-0">
-            <ShieldAlert className="w-7 h-7" />
+          <span className="w-12 h-12 rounded-xl bg-white/15 text-white flex items-center justify-center shrink-0">
+            <AlertTriangle className="w-6 h-6" />
           </span>
         </button>
       </section>
 
-      {/* Honest Live-Tracking & 112 ERSS Notice */}
-      <div className="rounded-2xl bg-slate-100 border border-slate-300 p-3 text-xs text-slate-700 space-y-1">
-        <p>
-          <strong>Location Sharing Notice:</strong> Live continuous tracking requires an active internet connection. Location sharing sends a one-time GNSS snapshot with an OpenStreetMap link.
-        </p>
-        <p>
-          <strong>J&amp;K Official 112 ERSS:</strong> Emergency Response Support System (112) handles Police, Fire &amp; Medical emergencies in Jammu &amp; Kashmir (112.gov.in). ZeroBar J&amp;K cannot transmit an SOS without an active communication channel and does not replace official 112 infrastructure.
-        </p>
-      </div>
-
-      {/* Prepared Message Composer / Share Panel */}
+      {/* Prepared Message Composer */}
       {activeComposer && (
         <section
           data-testid="message-composer-card"
-          className="rounded-3xl bg-white border-2 border-[#0F172A] p-4 shadow-lg space-y-3"
+          className="rounded-2xl bg-white border border-slate-200 p-4 sm:p-5 shadow-md space-y-3"
         >
           <div className="flex items-center justify-between gap-2">
             <div>
-              <span className="text-[11px] font-black uppercase px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900">
+              <span
+                className={`text-[11px] font-semibold uppercase px-2.5 py-0.5 rounded-full ${
+                  isEffectiveOffline
+                    ? 'bg-slate-100 text-[#64748B]'
+                    : 'bg-amber-50 text-amber-800 border border-amber-200'
+                }`}
+              >
                 {activeComposer.type === 'im_safe'
-                  ? "I'M SAFE CHECK-IN"
+                  ? "I'm Safe Check-In"
                   : activeComposer.type === 'need_help'
-                    ? 'I NEED HELP ALERT'
-                    : 'SHARE MY LOCATION'}
+                    ? 'I Need Help Alert'
+                    : 'Share My Location'}
               </span>
-              <h3 className="text-base font-black text-[#0F172A] mt-1">
+              <h3 className="text-base font-semibold text-[#17212B] mt-1">
                 {isEffectiveOffline
                   ? 'MESSAGE NOT SENT — WAITING FOR NETWORK'
-                  : 'Ready to Open Native App & Send'}
+                  : 'Prepared Message Ready to Send'}
               </h3>
             </div>
             <button
               type="button"
               onClick={() => setActiveComposer(null)}
-              className="rounded-xl bg-slate-100 p-1.5"
+              className="rounded-lg bg-slate-100 p-1.5 text-[#64748B]"
             >
               <X className="w-4 h-4" />
             </button>
@@ -510,9 +513,9 @@ export function HomeConnectPage({
 
           <textarea
             readOnly
-            rows={6}
+            rows={5}
             value={activeComposer.body}
-            className="w-full rounded-2xl bg-[#FAF9F6] border border-slate-300 p-3 text-xs font-mono text-[#0F172A]"
+            className="w-full rounded-xl bg-[#F7F8FA] border border-slate-200 p-3 text-xs font-mono text-[#17212B]"
           />
 
           <div className="flex flex-wrap gap-2">
@@ -528,9 +531,9 @@ export function HomeConnectPage({
                   activeComposer.type
                 )
               }
-              className="inline-flex items-center gap-1.5 rounded-2xl bg-[#0F172A] text-white px-4 py-2 text-xs font-black disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#142A43] text-white px-4 py-2 text-xs font-semibold disabled:opacity-40"
             >
-              <MessageSquare className="w-4 h-4" />
+              <MessageSquare className="w-3.5 h-3.5" />
               <span>Send SMS</span>
             </button>
 
@@ -546,9 +549,9 @@ export function HomeConnectPage({
                   activeComposer.type
                 )
               }
-              className="inline-flex items-center gap-1.5 rounded-2xl bg-[#059669] text-white px-4 py-2 text-xs font-black disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#16845B] text-white px-4 py-2 text-xs font-semibold disabled:opacity-40"
             >
-              <Send className="w-4 h-4" />
+              <Send className="w-3.5 h-3.5" />
               <span>Open WhatsApp</span>
             </button>
 
@@ -564,51 +567,181 @@ export function HomeConnectPage({
                   activeComposer.type
                 )
               }
-              className="inline-flex items-center gap-1.5 rounded-2xl bg-sky-700 text-white px-4 py-2 text-xs font-black disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-slate-200 text-[#17212B] px-3.5 py-2 text-xs font-semibold disabled:opacity-40"
             >
-              <Share2 className="w-4 h-4" />
-              <span>Native Share</span>
+              <Share2 className="w-3.5 h-3.5" />
+              <span>Share</span>
             </button>
 
             <button
               type="button"
               onClick={() =>
-                handleOpenChannel(
-                  'copy',
-                  activeComposer.body,
-                  '',
-                  '',
-                  activeComposer.type
-                )
+                handleOpenChannel('copy', activeComposer.body, '', '', activeComposer.type)
               }
-              className="inline-flex items-center gap-1.5 rounded-2xl bg-slate-200 text-[#0F172A] px-3.5 py-2 text-xs font-black"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#F7F8FA] border border-slate-200 text-[#17212B] px-3.5 py-2 text-xs font-medium"
             >
-              <Copy className="w-4 h-4" />
+              <Copy className="w-3.5 h-3.5" />
               <span>Copy</span>
             </button>
           </div>
         </section>
       )}
 
-      {/* Offline Message Outbox */}
+      {/* Trusted Contacts Cards */}
+      <section className="rounded-2xl bg-white border border-slate-200 p-4 sm:p-5 shadow-[0_1px_3px_rgba(23,33,43,0.05)] space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base sm:text-lg font-semibold text-[#17212B] flex items-center gap-2">
+              <UserPlus className="w-4 h-4 text-[#D97706]" />
+              <span>
+                Trusted Contacts ({contacts.length} / {MAX_TRUSTED_CONTACTS})
+              </span>
+            </h2>
+            <p className="text-xs text-[#64748B]">
+              Saved locally in IndexedDB only — never uploaded to remote servers.
+            </p>
+          </div>
+        </div>
+
+        {contacts.length > 0 && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {contacts.map((c) => (
+              <div
+                key={c.id}
+                data-testid={`trusted-contact-${c.id}`}
+                className={`rounded-xl border p-3.5 flex items-center justify-between gap-2 ${
+                  c.is_primary ? 'bg-amber-50/50 border-amber-300' : 'bg-[#F7F8FA] border-slate-200'
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="font-semibold text-sm text-[#17212B] truncate">{c.name}</span>
+                    <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[#64748B]">
+                      {c.relationship}
+                    </span>
+                    {c.is_primary && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-[#D97706] text-white">
+                        <Star className="w-2.5 h-2.5 fill-current" /> Primary
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs font-medium text-[#64748B] tabular-nums mt-0.5">{c.phone}</p>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <a
+                    href={`tel:${c.phone.replace(/[^\d+]/g, '')}`}
+                    className="rounded-lg bg-[#142A43] text-white px-2.5 py-1.5 text-xs font-semibold inline-flex items-center gap-1"
+                  >
+                    <PhoneCall className="w-3 h-3" /> Call
+                  </a>
+                  {!c.is_primary && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await setPrimaryTrustedContact(c.id);
+                        await onRefreshContactsAndOutbox();
+                      }}
+                      className="rounded-lg bg-white border border-slate-200 text-[#17212B] px-2 py-1.5 text-xs font-medium"
+                    >
+                      Primary
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await deleteTrustedContact(c.id);
+                      await onRefreshContactsAndOutbox();
+                    }}
+                    aria-label={`Remove ${c.name}`}
+                    className="rounded-lg bg-white border border-slate-200 text-[#DC4545] p-1.5 hover:bg-red-50"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {contacts.length < MAX_TRUSTED_CONTACTS ? (
+          <form onSubmit={handleAddContact} className="grid grid-cols-1 sm:grid-cols-4 gap-2 pt-1">
+            <input
+              type="text"
+              value={nameInput}
+              onChange={(e) => setNameInput(e.target.value)}
+              placeholder="Contact Name"
+              data-testid="hc-contact-name"
+              className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+            />
+            <input
+              type="tel"
+              value={phoneInput}
+              onChange={(e) => setPhoneInput(e.target.value)}
+              placeholder="Phone Number"
+              data-testid="hc-contact-phone"
+              className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+            />
+            <select
+              value={relInput}
+              onChange={(e) => setRelInput(e.target.value)}
+              data-testid="hc-contact-rel"
+              className="rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white"
+            >
+              {['Mother', 'Father', 'Spouse', 'Sibling', 'Friend', 'Guardian', 'Family'].map(
+                (r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                )
+              )}
+            </select>
+            <button
+              type="submit"
+              data-testid="hc-add-contact-btn"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#16845B] hover:bg-[#126b4a] text-white font-semibold px-3 py-2 text-sm"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Save Contact</span>
+            </button>
+            <label className="sm:col-span-4 inline-flex items-center gap-2 text-xs font-medium text-[#64748B]">
+              <input
+                type="checkbox"
+                checked={isPrimaryInput}
+                onChange={(e) => setIsPrimaryInput(e.target.checked)}
+                className="rounded"
+              />
+              <span>Set as Primary Emergency Contact</span>
+            </label>
+          </form>
+        ) : (
+          <p className="text-xs text-[#64748B]">
+            Maximum 5 trusted contacts saved. Remove a contact to add another.
+          </p>
+        )}
+
+        {contactError && <p className="text-xs font-medium text-[#DC4545]">{contactError}</p>}
+      </section>
+
+      {/* Outbox & Prepared Messages */}
       <section
         id="home-connect-outbox"
-        className="rounded-3xl bg-white border-2 border-slate-300 p-4 shadow-sm space-y-3"
+        className="rounded-2xl bg-white border border-slate-200 p-4 sm:p-5 shadow-[0_1px_3px_rgba(23,33,43,0.05)] space-y-3"
       >
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-base sm:text-lg font-black text-[#0F172A]">
-            📤 Prepared &amp; Outbox Messages ({outbox.length})
+          <h2 className="text-base font-semibold text-[#17212B]">
+            Message Outbox ({outbox.length})
           </h2>
           {waitingMessages.length > 0 && (
-            <span className="text-[11px] font-black px-2.5 py-1 rounded-full bg-red-100 text-[#DC2626] border border-red-300">
+            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-[#64748B] border border-slate-200">
               {waitingMessages.length} Waiting for Network
             </span>
           )}
         </div>
 
         {outbox.length === 0 ? (
-          <p className="text-xs text-slate-600 font-medium">
-            No prepared messages yet. When offline, tapping &quot;I&apos;m Safe&quot;, &quot;Share My Location&quot;, or &quot;Emergency SOS&quot; stores unsent messages here with timestamps.
+          <p className="text-xs text-[#64748B]">
+            Prepared offline messages are saved here with timestamps until network connectivity returns.
           </p>
         ) : (
           <div className="space-y-2.5">
@@ -616,42 +749,43 @@ export function HomeConnectPage({
               <article
                 key={msg.id}
                 data-testid={`outbox-msg-${msg.id}`}
-                className={`rounded-2xl border-2 p-3 space-y-2 ${
+                className={`rounded-xl border p-3.5 space-y-2 ${
                   msg.status === 'waiting_for_network'
-                    ? 'bg-red-50/70 border-red-300'
+                    ? 'bg-[#F7F8FA] border-slate-300'
                     : msg.status === 'opened_external_app'
-                      ? 'bg-amber-50 border-amber-300'
-                      : 'bg-emerald-50 border-emerald-400'
+                      ? 'bg-amber-50/50 border-amber-200'
+                      : 'bg-emerald-50/50 border-emerald-200'
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-black uppercase text-[#0F172A]">
-                    {msg.message_type.replace(/_/g, ' ')} → {msg.recipient_name}{' '}
-                    {msg.recipient_phone ? `(${msg.recipient_phone})` : ''}
+                  <span className="text-xs font-semibold text-[#17212B] capitalize">
+                    {msg.message_type.replace(/_/g, ' ')} → {msg.recipient_name}
                   </span>
                   <span
-                    className={`text-[11px] font-black px-2.5 py-0.5 rounded-full ${
+                    className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
                       msg.status === 'waiting_for_network'
-                        ? 'bg-[#DC2626] text-white'
+                        ? 'bg-slate-200 text-[#17212B]'
                         : msg.status === 'opened_external_app'
                           ? 'bg-[#D97706] text-white'
-                          : 'bg-[#059669] text-white'
+                          : 'bg-[#16845B] text-white'
                     }`}
                   >
                     {msg.status === 'waiting_for_network'
                       ? 'MESSAGE NOT SENT — WAITING FOR NETWORK'
                       : msg.status === 'opened_external_app'
-                        ? 'OPENED APP — CONFIRM SENT'
-                        : 'CONFIRMED SENT BY USER'}
+                        ? 'PENDING CONFIRMATION'
+                        : 'CONFIRMED SENT'}
                   </span>
                 </div>
 
-                <p className="text-xs text-slate-700 whitespace-pre-line font-mono bg-white/80 rounded-xl p-2 border border-slate-200">
+                <p className="text-xs text-[#17212B] whitespace-pre-line font-mono bg-white rounded-lg p-2.5 border border-slate-200">
                   {msg.body}
                 </p>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
-                  <span>Prepared: {new Date(msg.created_at).toLocaleString()}</span>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#64748B]">
+                  <span className="tabular-nums">
+                    Prepared: {new Date(msg.created_at).toLocaleString()}
+                  </span>
 
                   <div className="flex flex-wrap gap-1.5">
                     {!isEffectiveOffline && msg.status !== 'user_confirmed_sent' && (
@@ -668,7 +802,7 @@ export function HomeConnectPage({
                               msg.id
                             )
                           }
-                          className="rounded-xl bg-[#0F172A] text-white px-2.5 py-1 font-black"
+                          className="rounded-lg bg-[#142A43] text-white px-2.5 py-1 font-semibold"
                         >
                           Send SMS
                         </button>
@@ -684,7 +818,7 @@ export function HomeConnectPage({
                               msg.id
                             )
                           }
-                          className="rounded-xl bg-[#059669] text-white px-2.5 py-1 font-black"
+                          className="rounded-lg bg-[#16845B] text-white px-2.5 py-1 font-semibold"
                         >
                           WhatsApp
                         </button>
@@ -699,7 +833,7 @@ export function HomeConnectPage({
                           await onRefreshContactsAndOutbox();
                         }}
                         data-testid={`confirm-sent-${msg.id}`}
-                        className="inline-flex items-center gap-1 rounded-xl bg-emerald-100 border border-emerald-500 text-emerald-950 px-2.5 py-1 font-black"
+                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 border border-emerald-200 text-[#16845B] px-2.5 py-1 font-semibold"
                       >
                         <Check className="w-3 h-3" />
                         <span>Confirm Sent</span>
@@ -712,7 +846,7 @@ export function HomeConnectPage({
                         await deleteOutboxMessage(msg.id);
                         await onRefreshContactsAndOutbox();
                       }}
-                      className="rounded-xl bg-white border border-slate-300 text-slate-600 px-2 py-1 font-bold"
+                      className="rounded-lg bg-white border border-slate-200 text-[#64748B] px-2 py-1"
                     >
                       Delete
                     </button>
@@ -724,164 +858,26 @@ export function HomeConnectPage({
         )}
       </section>
 
-      {/* Trusted Contacts (Up to 5, Stored Locally in IndexedDB) */}
-      <section className="rounded-3xl bg-white border-2 border-slate-300 p-4 shadow-sm space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-lg font-black text-[#0F172A] flex items-center gap-2">
-              <UserPlus className="w-5 h-5 text-[#D97706]" />
-              <span>
-                Trusted Contacts ({contacts.length} / {MAX_TRUSTED_CONTACTS})
-              </span>
-            </h2>
-            <p className="text-xs text-slate-600 font-medium">
-              Stored locally in IndexedDB only — never uploaded to any server.
-            </p>
-          </div>
-        </div>
-
-        {/* Contact List */}
-        {contacts.length > 0 && (
-          <div className="space-y-2.5">
-            {contacts.map((c) => (
-              <div
-                key={c.id}
-                data-testid={`trusted-contact-${c.id}`}
-                className={`rounded-2xl border-2 p-3 flex flex-wrap items-center justify-between gap-2 ${
-                  c.is_primary ? 'bg-amber-50 border-[#D97706]' : 'bg-[#FAF9F6] border-slate-200'
-                }`}
-              >
-                <div>
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="font-black text-sm text-[#0F172A]">{c.name}</span>
-                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white border border-slate-300 text-slate-700">
-                      {c.relationship}
-                    </span>
-                    {c.is_primary && (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full bg-[#D97706] text-white">
-                        <Star className="w-3 h-3 fill-current" /> Primary
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs font-extrabold text-slate-700 mt-0.5">{c.phone}</p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <a
-                    href={`tel:${c.phone.replace(/[^\d+]/g, '')}`}
-                    className="rounded-xl bg-[#0F172A] text-white px-2.5 py-1.5 text-xs font-black inline-flex items-center gap-1"
-                  >
-                    <PhoneCall className="w-3.5 h-3.5" /> Call
-                  </a>
-                  {!c.is_primary && (
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await setPrimaryTrustedContact(c.id);
-                        await onRefreshContactsAndOutbox();
-                      }}
-                      className="rounded-xl bg-white border border-amber-400 text-amber-900 px-2.5 py-1.5 text-xs font-black"
-                    >
-                      Set Primary
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await deleteTrustedContact(c.id);
-                      await onRefreshContactsAndOutbox();
-                    }}
-                    aria-label={`Remove ${c.name}`}
-                    className="rounded-xl bg-red-50 border border-red-200 text-[#DC2626] p-1.5"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Add Contact Form */}
-        {contacts.length < MAX_TRUSTED_CONTACTS ? (
-          <form onSubmit={handleAddContact} className="grid grid-cols-1 sm:grid-cols-4 gap-2 pt-1">
-            <input
-              type="text"
-              value={nameInput}
-              onChange={(e) => setNameInput(e.target.value)}
-              placeholder="Contact Name"
-              data-testid="hc-contact-name"
-              className="rounded-xl border-2 border-slate-300 px-3 py-2 text-sm font-bold"
-            />
-            <input
-              type="tel"
-              value={phoneInput}
-              onChange={(e) => setPhoneInput(e.target.value)}
-              placeholder="Phone Number"
-              data-testid="hc-contact-phone"
-              className="rounded-xl border-2 border-slate-300 px-3 py-2 text-sm font-bold"
-            />
-            <select
-              value={relInput}
-              onChange={(e) => setRelInput(e.target.value)}
-              data-testid="hc-contact-rel"
-              className="rounded-xl border-2 border-slate-300 px-3 py-2 text-sm font-bold bg-white"
-            >
-              {['Mother', 'Father', 'Spouse', 'Sibling', 'Friend', 'Guardian', 'Family'].map(
-                (r) => (
-                  <option key={r} value={r}>
-                    {r}
-                  </option>
-                )
-              )}
-            </select>
-            <button
-              type="submit"
-              data-testid="hc-add-contact-btn"
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#059669] text-white font-black px-3 py-2 text-sm"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Save Contact</span>
-            </button>
-            <label className="sm:col-span-4 inline-flex items-center gap-2 text-xs font-bold text-slate-700">
-              <input
-                type="checkbox"
-                checked={isPrimaryInput}
-                onChange={(e) => setIsPrimaryInput(e.target.checked)}
-                className="rounded"
-              />
-              <span>Set as Primary Emergency Contact</span>
-            </label>
-          </form>
-        ) : (
-          <p className="text-xs font-bold text-amber-800 bg-amber-50 rounded-xl px-3 py-2 border border-amber-200">
-            Maximum 5 trusted contacts saved. Remove a contact to add a new one.
-          </p>
-        )}
-
-        {contactError && <p className="text-xs font-bold text-[#DC2626]">{contactError}</p>}
-      </section>
-
       {/* Privacy-Configurable Emergency QR */}
-      <section className="rounded-3xl bg-white border-2 border-[#0F172A] p-4 shadow-md space-y-3">
+      <section className="rounded-2xl bg-white border border-slate-200 p-4 sm:p-5 shadow-[0_1px_3px_rgba(23,33,43,0.05)] space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-lg font-black text-[#0F172A] flex items-center gap-2">
-              <QrCode className="w-5 h-5 text-[#D97706]" />
-              <span>Offline Home Connect Emergency QR</span>
+            <h2 className="text-base font-semibold text-[#17212B] flex items-center gap-2">
+              <QrCode className="w-4 h-4 text-[#D97706]" />
+              <span>Offline Home Connect QR Card</span>
             </h2>
-            <p className="text-xs text-slate-600 font-medium">
-              Scannable offline by any helper. Toggle sensitive fields before displaying.
+            <p className="text-xs text-[#64748B]">
+              Scannable offline by nearby helpers. Choose which fields to share.
             </p>
           </div>
-          <span className="inline-flex items-center gap-1 text-[11px] font-black px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">
-            <EyeOff className="w-3.5 h-3.5" /> Privacy Controls
+          <span className="inline-flex items-center gap-1 text-xs font-medium text-[#64748B]">
+            <EyeOff className="w-3.5 h-3.5" /> Local Privacy Controls
           </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
-          <div className="space-y-2.5 text-xs">
-            <label className="flex items-center gap-2 font-bold text-slate-800 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+          <div className="space-y-2 text-xs">
+            <label className="flex items-center gap-2 font-medium text-[#17212B] bg-[#F7F8FA] p-2.5 rounded-xl border border-slate-200">
               <input
                 type="checkbox"
                 checked={qrPrivacy.include_coordinates}
@@ -890,9 +886,9 @@ export function HomeConnectPage({
                 }
                 data-testid="qr-privacy-coords"
               />
-              <span>Include Current Coordinates &amp; Nearest Landmark</span>
+              <span>Include Current Coordinates &amp; Landmark</span>
             </label>
-            <label className="flex items-center gap-2 font-bold text-slate-800 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+            <label className="flex items-center gap-2 font-medium text-[#17212B] bg-[#F7F8FA] p-2.5 rounded-xl border border-slate-200">
               <input
                 type="checkbox"
                 checked={qrPrivacy.include_destination}
@@ -902,7 +898,7 @@ export function HomeConnectPage({
               />
               <span>Include Destination ({sosProfile.destination || 'Not set'})</span>
             </label>
-            <label className="flex items-center gap-2 font-bold text-slate-800 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+            <label className="flex items-center gap-2 font-medium text-[#17212B] bg-[#F7F8FA] p-2.5 rounded-xl border border-slate-200">
               <input
                 type="checkbox"
                 checked={qrPrivacy.include_medical_note}
@@ -910,24 +906,24 @@ export function HomeConnectPage({
                   setQrPrivacy((p) => ({ ...p, include_medical_note: e.target.checked }))
                 }
               />
-              <span>Include Sensitive Medical Note</span>
+              <span>Include Medical Note</span>
             </label>
 
             <button
               type="button"
               onClick={() => setShowQrModal(true)}
               data-testid="hc-show-qr-btn"
-              className="w-full rounded-2xl bg-[#0F172A] text-amber-300 font-black py-3 text-sm"
+              className="w-full rounded-xl bg-[#142A43] hover:bg-[#1e3a5f] text-white font-semibold py-2.5 text-sm transition-colors"
             >
-              📱 Show QR to Nearby Helper (Offline)
+              Show QR to Helper (Fullscreen)
             </button>
           </div>
 
-          <div className="flex flex-col items-center justify-center bg-[#FAF9F6] rounded-2xl border-2 border-slate-300 p-4 gap-2">
-            <div data-testid="hc-qr-svg" className="bg-white p-3 rounded-2xl border-2 border-[#0F172A]">
-              <QRCodeSVG value={qrPayload} size={172} level="M" />
+          <div className="flex flex-col items-center justify-center bg-[#F7F8FA] rounded-xl border border-slate-200 p-4 gap-2">
+            <div data-testid="hc-qr-svg" className="bg-white p-3 rounded-xl border border-slate-200">
+              <QRCodeSVG value={qrPayload} size={160} level="M" />
             </div>
-            <p className="text-[11px] font-bold text-slate-600 text-center">
+            <p className="text-[11px] font-medium text-[#64748B] text-center">
               {primaryContact
                 ? `Primary: ${primaryContact.name} (${primaryContact.phone})`
                 : 'Add a trusted contact above to include in QR'}
@@ -936,30 +932,35 @@ export function HomeConnectPage({
         </div>
       </section>
 
-      {/* Call Home Confirmation Modal */}
+      {/* Honest Disclaimer Footer Note */}
+      <p className="text-xs text-[#64748B] bg-white border border-slate-200 rounded-xl p-3">
+        Live location tracking requires active connectivity. Official Jammu &amp; Kashmir 112 ERSS requires compatible carrier/cellular tower access. ZeroBar stores contacts strictly locally on this device.
+      </p>
+
+      {/* Modals */}
       {confirmCallHomeModal && (
-        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border-2 border-[#0F172A] max-w-sm w-full p-5 space-y-4 text-center">
-            <h3 className="text-lg font-black text-[#0F172A]">Call Primary Trusted Contact</h3>
-            <p className="text-sm font-bold text-slate-700">
-              Open phone dialer to call{' '}
-              <span className="text-[#D97706] font-black">
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 max-w-sm w-full p-5 space-y-4 text-center shadow-xl">
+            <h3 className="text-base font-bold text-[#17212B]">Call Primary Contact</h3>
+            <p className="text-sm text-[#64748B]">
+              Dial{' '}
+              <strong className="text-[#17212B]">
                 {primaryContact?.name || 'Emergency Contact'}
-              </span>{' '}
-              at <span className="font-black">{primaryContact?.phone || sosProfile.emergency_phone}</span>?
+              </strong>{' '}
+              ({primaryContact?.phone || sosProfile.emergency_phone})?
             </p>
             <div className="flex gap-2">
               <button
                 type="button"
                 onClick={() => setConfirmCallHomeModal(false)}
-                className="flex-1 rounded-2xl border-2 border-slate-300 py-2.5 text-sm font-black"
+                className="flex-1 rounded-xl border border-slate-200 py-2 text-sm font-semibold text-[#17212B]"
               >
                 Cancel
               </button>
               <a
                 href={`tel:${(primaryContact?.phone || sosProfile.emergency_phone || '').replace(/[^\d+]/g, '')}`}
                 onClick={() => setConfirmCallHomeModal(false)}
-                className="flex-1 rounded-2xl bg-[#0F172A] text-amber-300 py-2.5 text-sm font-black inline-flex items-center justify-center gap-1.5"
+                className="flex-1 rounded-xl bg-[#142A43] text-white py-2 text-sm font-semibold inline-flex items-center justify-center gap-1.5"
               >
                 <PhoneCall className="w-4 h-4" />
                 <span>Call Now</span>
@@ -969,27 +970,26 @@ export function HomeConnectPage({
         </div>
       )}
 
-      {/* 112 ERSS Confirmation Modal */}
       {confirm112Modal && (
-        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border-2 border-[#DC2626] max-w-sm w-full p-5 space-y-4 text-center">
-            <AlertTriangle className="w-10 h-10 text-[#DC2626] mx-auto" />
-            <h3 className="text-lg font-black text-[#0F172A]">Official J&amp;K ERSS 112</h3>
-            <p className="text-xs font-bold text-slate-700">
-              An &quot;I Need Help&quot; message has been prepared. ZeroBar cannot transmit SOS alerts without a cellular/internet channel and does not replace official 112 ERSS infrastructure.
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-red-200 max-w-sm w-full p-5 space-y-4 text-center shadow-xl">
+            <AlertTriangle className="w-9 h-9 text-[#DC4545] mx-auto" />
+            <h3 className="text-base font-bold text-[#17212B]">Official J&amp;K ERSS 112</h3>
+            <p className="text-xs text-[#64748B]">
+              An &ldquo;I Need Help&rdquo; message has been prepared. ZeroBar cannot transmit alerts without cellular or internet coverage and does not replace official 112 emergency infrastructure.
             </p>
             <div className="flex gap-2">
               <button
                 type="button"
                 onClick={() => setConfirm112Modal(false)}
-                className="flex-1 rounded-2xl border-2 border-slate-300 py-2.5 text-sm font-black"
+                className="flex-1 rounded-xl border border-slate-200 py-2 text-sm font-semibold"
               >
                 Close
               </button>
               <a
                 href="tel:112"
                 onClick={() => setConfirm112Modal(false)}
-                className="flex-1 rounded-2xl bg-[#DC2626] text-white py-2.5 text-sm font-black inline-flex items-center justify-center gap-1.5"
+                className="flex-1 rounded-xl bg-[#DC4545] text-white py-2 text-sm font-semibold inline-flex items-center justify-center gap-1.5"
               >
                 <PhoneCall className="w-4 h-4" />
                 <span>Dial 112</span>
@@ -999,29 +999,28 @@ export function HomeConnectPage({
         </div>
       )}
 
-      {/* Fullscreen Helper QR Modal */}
       {showQrModal && (
-        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-[#0F172A] text-white p-5 flex flex-col justify-between overflow-y-auto">
-          <div className="flex items-center justify-between">
-            <span className="rounded-full bg-[#D97706] text-[#0F172A] px-3 py-1 text-xs font-black">
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-[#142A43] text-white p-5 flex flex-col justify-between overflow-y-auto">
+          <div className="flex items-center justify-between max-w-md w-full mx-auto">
+            <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-amber-300">
               HOME CONNECT OFFLINE QR
             </span>
             <button
               type="button"
               onClick={() => setShowQrModal(false)}
-              className="rounded-2xl bg-slate-800 px-4 py-2 text-sm font-black"
+              className="rounded-xl bg-white/10 hover:bg-white/20 px-4 py-2 text-sm font-semibold"
             >
               Close
             </button>
           </div>
-          <div className="my-auto py-4 flex flex-col items-center text-center gap-4 max-w-md mx-auto">
-            <p className="text-xl font-black text-amber-300">
-              Please scan this QR to help contact my family 🙏
+          <div className="my-auto py-4 flex flex-col items-center text-center gap-4 max-w-md w-full mx-auto">
+            <p className="text-lg font-bold text-white">
+              Please scan this QR to help contact my family
             </p>
-            <div className="bg-white p-4 rounded-3xl border-4 border-amber-400">
-              <QRCodeSVG value={qrPayload} size={230} level="M" />
+            <div className="bg-white p-4 rounded-2xl">
+              <QRCodeSVG value={qrPayload} size={220} level="M" />
             </div>
-            <div className="w-full rounded-2xl bg-slate-800 border border-slate-700 p-3 text-left text-xs font-mono whitespace-pre-line text-slate-200">
+            <div className="w-full rounded-xl bg-white/10 border border-white/15 p-3 text-left text-xs font-mono whitespace-pre-line text-slate-200">
               {qrPayload}
             </div>
           </div>

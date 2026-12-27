@@ -4,9 +4,9 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Compass,
   Download,
   HardDrive,
+  MapPin,
   PauseCircle,
   RefreshCw,
   RotateCcw,
@@ -51,6 +51,69 @@ function formatSpeed(bytesPerSec: number): string {
   return `${(bytesPerSec / (1024 * 1024)).toFixed(1)} MB/s`;
 }
 
+/**
+ * Clean minimalist cartographic thumbnail rendered strictly with SVG geography & bbox focus
+ * (no cartoonish illustrations or external images).
+ */
+function RegionMapPreview({
+  region,
+  verified,
+}: {
+  region: OfflineRegion;
+  verified: boolean;
+}) {
+  // Map J&K UT bounds roughly [73.72, 32.24] -> [76.82, 34.82] into 84x64 viewBox
+  const minLon = 73.6;
+  const maxLon = 77.0;
+  const minLat = 32.15;
+  const maxLat = 34.9;
+  const [w, s, e, n] = region.bbox;
+  const x1 = Math.max(4, Math.min(76, ((w - minLon) / (maxLon - minLon)) * 76 + 4));
+  const x2 = Math.max(x1 + 8, Math.min(80, ((e - minLon) / (maxLon - minLon)) * 76 + 4));
+  const y2 = Math.max(4, Math.min(60, (1 - (s - minLat) / (maxLat - minLat)) * 56 + 4));
+  const y1 = Math.max(4, Math.min(y2 - 8, (1 - (n - minLat) / (maxLat - minLat)) * 56 + 4));
+
+  return (
+    <div
+      aria-hidden="true"
+      className="w-20 h-16 rounded-xl bg-[#F1EFE9] border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center"
+    >
+      <svg viewBox="0 0 84 64" className="w-full h-full">
+        <path
+          d="M12 18 L34 10 L58 14 L74 28 L66 48 L40 54 L18 46 Z"
+          fill="#EAE7E0"
+          stroke="#CBD5E1"
+          strokeWidth="1"
+        />
+        <path
+          d="M8 38 C24 34, 44 26, 72 22"
+          fill="none"
+          stroke="#AAD3F2"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+        />
+        <path
+          d="M28 52 C34 40, 46 32, 60 16"
+          fill="none"
+          stroke="#EAB656"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
+        <rect
+          x={x1}
+          y={y1}
+          width={Math.max(8, x2 - x1)}
+          height={Math.max(8, y2 - y1)}
+          rx="3"
+          fill={verified ? 'rgba(22, 132, 91, 0.16)' : 'rgba(20, 42, 67, 0.12)'}
+          stroke={verified ? '#16845B' : '#142A43'}
+          strokeWidth="1.5"
+        />
+      </svg>
+    </div>
+  );
+}
+
 export function OfflineDownloadsPage({
   regions,
   language,
@@ -75,7 +138,9 @@ export function OfflineDownloadsPage({
   );
   const [showQuality, setShowQuality] = useState(true);
   const [showDistricts, setShowDistricts] = useState(false);
-  const [districtDivisionFilter, setDistrictDivisionFilter] = useState<'all' | 'jammu' | 'kashmir'>('all');
+  const [districtDivisionFilter, setDistrictDivisionFilter] = useState<'all' | 'jammu' | 'kashmir'>(
+    'all'
+  );
   const [routingValidatedLocal, setRoutingValidatedLocal] = useState(false);
   const [poiCountLocal, setPoiCountLocal] = useState(0);
   const abortRef = useRef<AbortController | null>(null);
@@ -129,17 +194,14 @@ export function OfflineDownloadsPage({
     () => regions.find((r) => r.region_id === 'jk-complete'),
     [regions]
   );
-
   const overviewRegion = useMemo(
     () => regions.find((r) => r.region_id === 'jk-overview'),
     [regions]
   );
-
   const divisionRegions = useMemo(
     () => regions.filter((r) => r.group === 'division'),
     [regions]
   );
-
   const districtRegions = useMemo(() => {
     return regions.filter((r) => {
       if (r.group !== 'district') return false;
@@ -147,13 +209,12 @@ export function OfflineDownloadsPage({
       return r.division === districtDivisionFilter;
     });
   }, [regions, districtDivisionFilter]);
-
   const optionalUtRegions = useMemo(
     () => regions.filter((r) => r.group === 'optional_ut'),
     [regions]
   );
 
-  // Real calculated coverage dashboard metrics (never hardcoded!)
+  // Real calculated readiness from verified OPFS/IndexedDB state (never hardcoded!)
   const coverageStats = useMemo(() => {
     const jammuDiv = regions.find((r) => r.region_id === 'jammu-division');
     const kashmirDiv = regions.find((r) => r.region_id === 'kashmir-division');
@@ -165,7 +226,7 @@ export function OfflineDownloadsPage({
     const allDistricts = regions.filter((r) => r.group === 'district');
     const downloadedDistricts = allDistricts.filter((r) => r.downloaded && r.validated).length;
 
-    const requiredUnits = 4; // overview + jammu-division + kashmir-division + routing graph
+    const requiredUnits = 4;
     const readyUnits =
       (overviewDownloaded ? 1 : 0) +
       (jammuDownloaded ? 1 : 0) +
@@ -187,7 +248,7 @@ export function OfflineDownloadsPage({
 
   async function handleDownloadRegion(region: OfflineRegion) {
     if (isEffectiveOffline) {
-      setStatusMessage('Cannot download new packages while offline. Turn internet ON to download.');
+      setStatusMessage('Cannot download packages while offline. Reconnect to internet to download.');
       return;
     }
 
@@ -205,8 +266,6 @@ export function OfflineDownloadsPage({
       const shardRecords: OfflineRegion[] = shardIds
         .map((id) => regions.find((r) => r.region_id === id))
         .filter((r): r is OfflineRegion => Boolean(r));
-
-      // Fallback if shard lookup didn't match (single region download)
       const effectiveShards = shardRecords.length > 0 ? shardRecords : [region];
 
       const routingRequiredSize = region.routing_size_bytes;
@@ -221,7 +280,6 @@ export function OfflineDownloadsPage({
         return Math.round(totalLoadedNow / elapsedSec);
       };
 
-      // 1. Download & SHA-256 verify each PMTiles archive shard sequentially
       for (let i = 0; i < effectiveShards.length; i++) {
         const shard = effectiveShards[i];
         const shardKey = `${shard.region_id}.pmtiles`;
@@ -231,8 +289,9 @@ export function OfflineDownloadsPage({
             : `Vector Map: ${shard.region_name}`;
 
         const alreadyValid =
-          Boolean(shard.downloaded && shard.validated && shard.local_version === shard.dataset_version) &&
-          (await hasOfflineBinary(shardKey));
+          Boolean(
+            shard.downloaded && shard.validated && shard.local_version === shard.dataset_version
+          ) && (await hasOfflineBinary(shardKey));
 
         if (alreadyValid) {
           completedBytes += shard.pmtiles_size_bytes;
@@ -287,7 +346,6 @@ export function OfflineDownloadsPage({
         invalidatePmtilesArchive(shard.region_id);
       }
 
-      // 2. Download & SHA-256 verify complete J&K Binary CSR routing graph
       const existingRoutingMeta = await db.routing_metadata.get('active_graph');
       const hasRoutingFile = await hasOfflineBinary(ROUTING_GRAPH_KEY);
 
@@ -308,7 +366,7 @@ export function OfflineDownloadsPage({
               loaded: totalLoadedNow,
               total: totalCombined,
               speedBps: computeSpeed(totalLoadedNow),
-              stage: 'Downloading complete J&K A* road routing graph...',
+              stage: 'Downloading J&K A* road routing graph...',
             });
           },
           controller.signal
@@ -316,7 +374,6 @@ export function OfflineDownloadsPage({
         lastBackend = routingRes.backend;
       }
 
-      // 3. Persist validated metadata in Dexie
       const nowIso = new Date().toISOString();
       await db.routing_metadata.put({
         id: 'active_graph',
@@ -455,7 +512,6 @@ export function OfflineDownloadsPage({
       downloaded_at: undefined,
     });
 
-    // Check if any PMTiles region remains downloaded; if none, also clear routing graph
     const remaining = (await db.offline_regions.toArray()).some(
       (r) => r.downloaded && r.validated && r.region_id !== 'jk-complete'
     );
@@ -470,6 +526,9 @@ export function OfflineDownloadsPage({
     setStatusMessage(`Deleted offline map package for ${region.region_name}.`);
   }
 
+  const quotaPct =
+    quota.quotaBytes > 0 ? Math.min(100, Math.round((quota.usageBytes / quota.quotaBytes) * 100)) : 0;
+
   function renderRegionCard(reg: OfflineRegion, highlight = false) {
     const isDownloading = activeRegionId === reg.region_id;
     const isDownloaded = Boolean(reg.downloaded && reg.validated);
@@ -482,75 +541,81 @@ export function OfflineDownloadsPage({
       <article
         key={reg.region_id}
         data-testid={`region-card-${reg.region_id}`}
-        className={`rounded-3xl border-2 p-4 shadow-sm space-y-3 ${
+        className={`rounded-2xl bg-white border p-4 shadow-[0_1px_3px_rgba(23,33,43,0.05)] space-y-3.5 ${
           isDownloaded
-            ? 'bg-emerald-50/75 border-[#059669]'
+            ? 'border-[#16845B]'
             : highlight
-              ? 'bg-gradient-to-br from-amber-50 via-white to-orange-50 border-[#D97706] shadow-md'
-              : 'bg-white border-slate-300'
+              ? 'border-[#142A43]'
+              : 'border-slate-200'
         }`}
       >
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="flex-1 min-w-[200px]">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h2 className={`${highlight ? 'text-lg sm:text-xl' : 'text-base sm:text-lg'} font-black text-[#0F172A]`}>
-                {language === 'en' ? reg.region_name : reg.region_name_hi || reg.region_name}
-              </h2>
-              {isDownloaded && !isOutdated && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#059669] text-white px-2.5 py-0.5 text-[11px] font-black">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  SHA-256 Verified ({reg.storage_backend?.toUpperCase() || 'LOCAL'})
-                </span>
-              )}
-              {isOutdated && (
-                <span className="rounded-full bg-amber-500 text-white px-2.5 py-0.5 text-[11px] font-black">
-                  Update Available
-                </span>
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+          <div className="flex items-start gap-3.5 flex-1 min-w-0">
+            <RegionMapPreview region={reg} verified={isDownloaded && !isOutdated} />
+
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-base sm:text-lg font-semibold text-[#17212B] leading-snug">
+                  {language === 'en' ? reg.region_name : reg.region_name_hi || reg.region_name}
+                </h2>
+                {isDownloaded && !isOutdated && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 text-[#16845B] px-2.5 py-0.5 text-[11px] font-semibold">
+                    <CheckCircle2 className="w-3 h-3" />
+                    Verified ({reg.storage_backend?.toUpperCase() || 'LOCAL'})
+                  </span>
+                )}
+                {isOutdated && (
+                  <span className="rounded-full bg-amber-50 border border-amber-200 text-[#D97706] px-2.5 py-0.5 text-[11px] font-semibold">
+                    Update Available
+                  </span>
+                )}
+              </div>
+              {reg.description && (
+                <p className="text-xs sm:text-sm text-[#64748B] mt-1">{reg.description}</p>
               )}
             </div>
-            {reg.description && (
-              <p className="text-xs sm:text-sm text-slate-700 font-medium mt-1">{reg.description}</p>
-            )}
           </div>
 
-          <div className="text-right text-xs font-extrabold text-slate-700 shrink-0">
-            <div>Vector Map: {formatBytes(reg.pmtiles_size_bytes)}</div>
-            <div>Routing Graph: {formatBytes(reg.routing_size_bytes)}</div>
-            <div className="text-[#0F172A] font-black text-sm mt-0.5">
-              Total: {formatBytes(reg.download_size_bytes)}
+          <div className="sm:text-right text-xs text-[#64748B] shrink-0 tabular-nums">
+            <div>Map: {formatBytes(reg.pmtiles_size_bytes)}</div>
+            <div>Routing: {formatBytes(reg.routing_size_bytes)}</div>
+            <div className="text-[#17212B] font-bold text-sm mt-0.5">
+              {formatBytes(reg.download_size_bytes)}
             </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2 text-[11px] font-bold text-slate-600">
-          <span className="rounded-lg bg-slate-100 px-2 py-1">v{reg.dataset_version}</span>
-          <span className="rounded-lg bg-slate-100 px-2 py-1">
-            POIs: {reg.poi_count.toLocaleString()}
+        <div className="flex flex-wrap gap-2 text-[11px] font-medium text-[#64748B] tabular-nums">
+          <span className="rounded-md bg-[#F7F8FA] border border-slate-200 px-2 py-0.5">
+            v{reg.dataset_version}
           </span>
-          <span className="rounded-lg bg-slate-100 px-2 py-1">
-            Roads: {reg.road_segment_count.toLocaleString()}
+          <span className="rounded-md bg-[#F7F8FA] border border-slate-200 px-2 py-0.5">
+            {reg.poi_count.toLocaleString()} POIs
           </span>
-          <span className="rounded-lg bg-slate-100 px-2 py-1">
-            Updated: {new Date(reg.last_updated).toLocaleDateString()}
+          <span className="rounded-md bg-[#F7F8FA] border border-slate-200 px-2 py-0.5">
+            {reg.road_segment_count.toLocaleString()} Roads
           </span>
-          <span className="rounded-lg bg-slate-100 px-2 py-1 font-mono">
-            SHA-256: {reg.sha256_checksum.slice(0, 12)}…
+          <span className="rounded-md bg-[#F7F8FA] border border-slate-200 px-2 py-0.5">
+            Updated {new Date(reg.last_updated).toLocaleDateString()}
+          </span>
+          <span className="rounded-md bg-[#F7F8FA] border border-slate-200 px-2 py-0.5 font-mono">
+            SHA {reg.sha256_checksum.slice(0, 10)}…
           </span>
         </div>
 
-        <div className="flex flex-wrap gap-2 pt-1">
+        <div className="flex flex-wrap gap-2 pt-0.5">
           {(!isDownloaded || isOutdated) && (
             <button
               type="button"
               disabled={Boolean(activeRegionId) || isEffectiveOffline}
               onClick={() => handleDownloadRegion(reg)}
               data-testid={highlight ? 'download-all-jk-btn' : `download-btn-${reg.region_id}`}
-              className={`inline-flex items-center justify-center gap-2 rounded-2xl ${
+              className={`inline-flex items-center justify-center gap-2 rounded-xl ${
                 highlight
-                  ? 'bg-[#D97706] hover:bg-amber-700 text-white border-b-4 border-amber-900'
-                  : 'bg-[#0F172A] hover:bg-slate-800 text-amber-300 border-b-4 border-slate-950'
-              } font-black px-5 py-2.5 disabled:opacity-50 active:scale-95 ${
-                easyMode ? 'min-h-[64px] text-base' : 'min-h-[46px] text-xs sm:text-sm'
+                  ? 'bg-[#D97706] hover:bg-amber-700 text-white'
+                  : 'bg-[#142A43] hover:bg-[#1e3a5f] text-white'
+              } font-semibold px-4 disabled:opacity-50 transition-colors ${
+                easyMode ? 'min-h-[52px] text-base' : 'min-h-[40px] text-xs sm:text-sm'
               }`}
             >
               {isFailed ? (
@@ -564,7 +629,7 @@ export function OfflineDownloadsPage({
                 {isDownloading
                   ? 'Downloading...'
                   : isFailed
-                    ? 'Retry Failed Download'
+                    ? 'Retry Download'
                     : isOutdated
                       ? 'Update Package'
                       : hasPartial
@@ -581,27 +646,27 @@ export function OfflineDownloadsPage({
               <button
                 type="button"
                 onClick={() => handleVerifyIntegrity(reg)}
-                className="inline-flex items-center gap-1.5 rounded-2xl bg-white border-2 border-emerald-500 text-[#059669] px-3.5 py-2 text-xs font-black hover:bg-emerald-50"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-emerald-200 text-[#16845B] px-3 py-1.5 text-xs font-semibold hover:bg-emerald-50"
               >
-                <ShieldCheck className="w-4 h-4" />
+                <ShieldCheck className="w-3.5 h-3.5" />
                 <span>Verify Checksum</span>
               </button>
               <button
                 type="button"
                 disabled={Boolean(activeRegionId) || isEffectiveOffline}
                 onClick={() => handleDownloadRegion(reg)}
-                className="inline-flex items-center gap-1.5 rounded-2xl bg-amber-50 border-2 border-amber-300 text-amber-900 px-3.5 py-2 text-xs font-black hover:bg-amber-100 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-slate-200 text-[#17212B] px-3 py-1.5 text-xs font-medium hover:bg-slate-50 disabled:opacity-50"
               >
-                <RefreshCw className="w-4 h-4" />
+                <RefreshCw className="w-3.5 h-3.5" />
                 <span>Redownload</span>
               </button>
               <button
                 type="button"
                 onClick={() => handleDeleteRegion(reg)}
                 data-testid={`delete-btn-${reg.region_id}`}
-                className="inline-flex items-center gap-1.5 rounded-2xl bg-red-50 border-2 border-red-300 text-[#DC2626] px-3.5 py-2 text-xs font-black hover:bg-red-100"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-red-200 text-[#DC4545] px-3 py-1.5 text-xs font-semibold hover:bg-red-50"
               >
-                <Trash2 className="w-4 h-4" />
+                <Trash2 className="w-3.5 h-3.5" />
                 <span>Delete</span>
               </button>
             </>
@@ -612,16 +677,15 @@ export function OfflineDownloadsPage({
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-black text-[#0F172A]">
-            {language === 'en'
-              ? '⬇️ DOWNLOAD COMPLETE JAMMU & KASHMIR MAP'
-              : '⬇️ संपूर्ण जम्मू-कश्मीर ऑफलाइन मैप डाउनलोड'}
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#17212B]">
+            {language === 'en' ? 'Offline Maps' : 'ऑफलाइन मैप्स डाउनलोड'}
           </h1>
-          <p className="text-xs sm:text-sm text-slate-600 font-medium">
-            OpenStreetMap PMTiles vector shards + Binary A* routing graph for the entire Jammu &amp; Kashmir UT stored locally in OPFS / IndexedDB.
+          <p className="text-sm text-[#64748B] mt-0.5">
+            OpenStreetMap PMTiles vector maps &amp; Binary A* routing graphs verified locally with SHA-256.
           </p>
         </div>
         <SpeakButton
@@ -632,227 +696,235 @@ export function OfflineDownloadsPage({
         />
       </div>
 
-      {/* Browser Storage Quota Banner */}
-      <section className="rounded-3xl bg-white border-2 border-slate-300 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-slate-100 flex items-center justify-center text-[#0F172A]">
-            <HardDrive className="w-6 h-6" />
+      {/* Storage Usage Visualization Card */}
+      <section className="rounded-2xl bg-white border border-slate-200 p-4 shadow-[0_1px_3px_rgba(23,33,43,0.05)] space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-slate-100 text-[#142A43] flex items-center justify-center shrink-0">
+              <HardDrive className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-xs font-medium text-[#64748B]">Device Offline Storage Usage</p>
+              <p className="text-sm sm:text-base font-semibold text-[#17212B] tabular-nums">
+                {formatBytes(quota.usageBytes)} used •{' '}
+                {quota.quotaBytes > 0
+                  ? `${formatBytes(quota.availableBytes)} available`
+                  : 'Browser managed'}
+              </p>
+            </div>
           </div>
-          <div>
-            <p className="text-xs font-black uppercase text-slate-500">Device Offline Storage Quota</p>
-            <p className="text-sm sm:text-base font-black text-[#0F172A]">
-              Used: {formatBytes(quota.usageBytes)} • Available:{' '}
-              {quota.quotaBytes > 0 ? formatBytes(quota.availableBytes) : 'Browser managed'}
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <button
-            type="button"
-            onClick={() => setShowQuality(!showQuality)}
-            data-testid="toggle-quality-report-btn"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 px-3 py-1.5 text-xs font-black text-[#0F172A]"
-          >
-            <BarChart3 className="w-4 h-4 text-[#D97706]" />
-            <span>{showQuality ? 'Hide Coverage & Quality Control' : 'Coverage & Quality Control'}</span>
-          </button>
-          {statusMessage && (
-            <span
-              data-testid="download-status-msg"
-              className="text-xs font-black px-3 py-1.5 rounded-xl bg-amber-100 text-amber-950 border border-amber-400"
+
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setShowQuality(!showQuality)}
+              data-testid="toggle-quality-report-btn"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#F7F8FA] hover:bg-slate-100 border border-slate-200 px-3 py-1.5 text-xs font-semibold text-[#142A43]"
             >
-              {statusMessage}
-            </span>
-          )}
+              <BarChart3 className="w-3.5 h-3.5 text-[#D97706]" />
+              <span>{showQuality ? 'Hide Coverage Control' : 'Coverage & Quality Control'}</span>
+            </button>
+          </div>
         </div>
+
+        {/* Clean Storage Quota Bar */}
+        <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+          <div
+            className="h-full bg-[#142A43] rounded-full transition-all"
+            style={{ width: `${Math.max(quotaPct, quota.usageBytes > 0 ? 3 : 0)}%` }}
+          />
+        </div>
+
+        {statusMessage && (
+          <div
+            data-testid="download-status-msg"
+            className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs font-medium text-[#17212B]"
+          >
+            {statusMessage}
+          </div>
+        )}
       </section>
 
-      {/* Active Download Progress Bar */}
+      {/* Active Download Progress Component */}
       {progress && activeRegionId && (
         <section
           data-testid="download-progress-card"
-          className="rounded-3xl bg-[#0F172A] text-white border-2 border-[#D97706] p-4 space-y-2.5 shadow-lg"
+          className="rounded-2xl bg-[#142A43] text-white p-4 space-y-2.5 shadow-md"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-black">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-semibold">
             <span>{progress.stage}</span>
-            <span className="text-amber-300">
+            <span className="text-amber-300 tabular-nums">
               {progress.percent}% • {formatBytes(progress.loaded)} / {formatBytes(progress.total)}
             </span>
           </div>
-          <div className="w-full h-3.5 rounded-full bg-slate-700 overflow-hidden">
+          <div className="w-full h-2.5 rounded-full bg-white/15 overflow-hidden">
             <div
-              className="h-full bg-[#059669] transition-all"
+              className="h-full bg-[#16845B] transition-all"
               style={{ width: `${progress.percent}%` }}
             />
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-300">
-            <span>Speed: {formatSpeed(progress.speedBps)}</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300 tabular-nums">
             <span>
-              Remaining: {formatBytes(Math.max(0, progress.total - progress.loaded))}
+              Speed: {formatSpeed(progress.speedBps)} • Remaining:{' '}
+              {formatBytes(Math.max(0, progress.total - progress.loaded))}
             </span>
+            <button
+              type="button"
+              onClick={handlePauseDownload}
+              className="inline-flex items-center gap-1 rounded-lg bg-white/15 hover:bg-white/25 text-white px-3 py-1 text-xs font-semibold"
+            >
+              <PauseCircle className="w-3.5 h-3.5" />
+              <span>Pause</span>
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={handlePauseDownload}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 text-[#0F172A] px-3.5 py-1.5 text-xs font-black"
-          >
-            <PauseCircle className="w-4 h-4" />
-            <span>Pause Download</span>
-          </button>
         </section>
       )}
 
-      {/* MASTER ONE-TAP J&K DOWNLOAD CARD */}
+      {/* Master Package: Complete Jammu & Kashmir */}
       {masterRegion && (
         <section className="space-y-2">
-          <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-[#D97706]">
-            <Compass className="w-4 h-4" />
-            <span>Recommended • Complete Union Territory Package</span>
+          <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+            <MapPin className="w-3.5 h-3.5 text-[#D97706]" />
+            <span>Complete Union Territory Package (Recommended)</span>
           </div>
           {renderRegionCard(masterRegion, true)}
         </section>
       )}
 
-      {/* REAL COVERAGE & QUALITY CONTROL DASHBOARD */}
+      {/* Real Coverage & Quality Control Dashboard */}
       {showQuality && (
         <section
           data-testid="quality-report-card"
-          className="rounded-3xl bg-white border-2 border-[#0F172A] p-4 shadow-md space-y-4 text-xs"
+          className="rounded-2xl bg-white border border-slate-200 p-4 sm:p-5 shadow-[0_1px_3px_rgba(23,33,43,0.05)] space-y-4 text-xs"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm sm:text-base font-black text-[#0F172A]">
+              <h2 className="text-sm sm:text-base font-semibold text-[#17212B]">
                 Jammu &amp; Kashmir Territory Coverage &amp; Quality Control
               </h2>
-              <p className="text-[11px] text-slate-600 font-semibold">
-                Calculated from actual verified local shards in OPFS/IndexedDB &amp; Geofabrik OSM audit.
+              <p className="text-xs text-[#64748B]">
+                Computed strictly from locally verified shards and OpenStreetMap audit metrics.
               </p>
             </div>
-            <div className="text-right">
-              <span
-                data-testid="coverage-readiness-pct"
-                className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-black ${
-                  coverageStats.geographicReadinessPct === 100
-                    ? 'bg-emerald-100 text-[#059669] border border-emerald-400'
-                    : 'bg-amber-100 text-amber-900 border border-amber-400'
-                }`}
-              >
-                {coverageStats.geographicReadinessPct}% Local Ready ({coverageStats.readyUnits}/{coverageStats.requiredUnits} Core Packs)
-              </span>
-            </div>
+            <span
+              data-testid="coverage-readiness-pct"
+              className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold tabular-nums border ${
+                coverageStats.geographicReadinessPct === 100
+                  ? 'bg-emerald-50 text-[#16845B] border-emerald-200'
+                  : 'bg-amber-50 text-[#D97706] border-amber-200'
+              }`}
+            >
+              {coverageStats.geographicReadinessPct}% Local Ready ({coverageStats.readyUnits}/
+              {coverageStats.requiredUnits} Core Packs)
+            </span>
           </div>
 
-          {/* Division Readiness Matrix */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div
-              className={`rounded-2xl border-2 p-3 ${
+              className={`rounded-xl border p-3 ${
                 coverageStats.jammuDownloaded
-                  ? 'bg-emerald-50 border-[#059669]'
-                  : 'bg-slate-50 border-slate-200'
+                  ? 'bg-emerald-50/50 border-emerald-200'
+                  : 'bg-[#F7F8FA] border-slate-200'
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="font-black text-[#0F172A]">Jammu Division (10 Districts)</span>
+                <span className="font-semibold text-[#17212B]">Jammu Division (10 Districts)</span>
                 <span
-                  className={`font-black text-[11px] ${
-                    coverageStats.jammuDownloaded ? 'text-[#059669]' : 'text-amber-700'
+                  className={`font-semibold text-[11px] ${
+                    coverageStats.jammuDownloaded ? 'text-[#16845B]' : 'text-[#D97706]'
                   }`}
                 >
                   {coverageStats.jammuDownloaded ? 'VERIFIED OFFLINE' : 'NOT DOWNLOADED'}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-600 mt-1">
+              <p className="text-[11px] text-[#64748B] mt-1 tabular-nums">
                 Verified POIs: {qualityReport?.divisions?.jammu_division_pois?.toLocaleString() ?? '—'}
               </p>
             </div>
 
             <div
-              className={`rounded-2xl border-2 p-3 ${
+              className={`rounded-xl border p-3 ${
                 coverageStats.kashmirDownloaded
-                  ? 'bg-emerald-50 border-[#059669]'
-                  : 'bg-slate-50 border-slate-200'
+                  ? 'bg-emerald-50/50 border-emerald-200'
+                  : 'bg-[#F7F8FA] border-slate-200'
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="font-black text-[#0F172A]">Kashmir Division (10 Districts)</span>
+                <span className="font-semibold text-[#17212B]">Kashmir Division (10 Districts)</span>
                 <span
-                  className={`font-black text-[11px] ${
-                    coverageStats.kashmirDownloaded ? 'text-[#059669]' : 'text-amber-700'
+                  className={`font-semibold text-[11px] ${
+                    coverageStats.kashmirDownloaded ? 'text-[#16845B]' : 'text-[#D97706]'
                   }`}
                 >
                   {coverageStats.kashmirDownloaded ? 'VERIFIED OFFLINE' : 'NOT DOWNLOADED'}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-600 mt-1">
+              <p className="text-[11px] text-[#64748B] mt-1 tabular-nums">
                 Verified POIs: {qualityReport?.divisions?.kashmir_division_pois?.toLocaleString() ?? '—'}
               </p>
             </div>
           </div>
 
-          {/* Core Component Health Matrix */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <div className="rounded-xl bg-slate-50 border border-slate-200 p-2.5">
-              <p className="text-slate-500 font-bold">Road Segments</p>
-              <p className="text-base font-black">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 tabular-nums">
+            <div className="rounded-xl bg-[#F7F8FA] border border-slate-200 p-2.5">
+              <p className="text-[#64748B] font-medium">Road Segments</p>
+              <p className="text-base font-bold text-[#17212B]">
                 {qualityReport?.roads_summary.total_segments.toLocaleString() ?? '—'}
               </p>
-              <p className="text-[11px] text-amber-700 font-bold">
+              <p className="text-[11px] text-[#64748B]">
                 {qualityReport?.roads_summary.missing_street_names_pct ?? '—'}% unnamed lanes
               </p>
             </div>
-            <div className="rounded-xl bg-slate-50 border border-slate-200 p-2.5">
-              <p className="text-slate-500 font-bold">Buildings &amp; Named Streets</p>
-              <p className="text-base font-black">
+            <div className="rounded-xl bg-[#F7F8FA] border border-slate-200 p-2.5">
+              <p className="text-[#64748B] font-medium">Buildings &amp; Streets</p>
+              <p className="text-base font-bold text-[#17212B]">
                 {qualityReport?.buildings_and_landuse.building_footprints.toLocaleString() ?? '—'}
               </p>
-              <p className="text-[11px] text-slate-600">
+              <p className="text-[11px] text-[#64748B]">
                 Named streets: {qualityReport?.roads_summary.unique_named_streets.toLocaleString() ?? '—'}
               </p>
             </div>
-            <div className="rounded-xl bg-slate-50 border border-slate-200 p-2.5">
-              <p className="text-slate-500 font-bold">Local POI Dataset</p>
-              <p className="text-base font-black">{poiCountLocal.toLocaleString()}</p>
-              <p className="text-[11px] text-slate-600">
+            <div className="rounded-xl bg-[#F7F8FA] border border-slate-200 p-2.5">
+              <p className="text-[#64748B] font-medium">Local POIs</p>
+              <p className="text-base font-bold text-[#17212B]">{poiCountLocal.toLocaleString()}</p>
+              <p className="text-[11px] text-[#64748B]">
                 Hospitals/Pharm: {qualityReport?.pois_summary.hospitals_and_pharmacies ?? '—'}
               </p>
             </div>
-            <div className="rounded-xl bg-slate-50 border border-slate-200 p-2.5">
-              <p className="text-slate-500 font-bold">Routing Graph</p>
+            <div className="rounded-xl bg-[#F7F8FA] border border-slate-200 p-2.5">
+              <p className="text-[#64748B] font-medium">Routing Graph</p>
               <p
-                className={`text-base font-black ${
-                  routingValidatedLocal ? 'text-[#059669]' : 'text-amber-700'
+                className={`text-base font-bold ${
+                  routingValidatedLocal ? 'text-[#16845B]' : 'text-[#D97706]'
                 }`}
               >
                 {routingValidatedLocal ? 'VALIDATED' : 'MISSING'}
               </p>
-              <p className="text-[11px] text-slate-600">
+              <p className="text-[11px] text-[#64748B]">
                 Connectivity: {qualityReport?.routing_graph_connectivity?.largest_component_pct ?? '—'}%
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-2 text-[11px] font-bold">
-            <span className="rounded-lg bg-slate-100 px-2.5 py-1">
+          <div className="flex flex-wrap gap-2 text-[11px] text-[#64748B]">
+            <span className="rounded-md bg-[#F7F8FA] border border-slate-200 px-2.5 py-1">
               UT Base (z5–9): Cached in App Shell
             </span>
-            <span className="rounded-lg bg-slate-100 px-2.5 py-1">
+            <span className="rounded-md bg-[#F7F8FA] border border-slate-200 px-2.5 py-1">
               UT Overview (z5–11): {coverageStats.overviewDownloaded ? 'Verified' : 'Not Downloaded'}
             </span>
-            <span className="rounded-lg bg-slate-100 px-2.5 py-1">
-              Local Fonts/Glyphs: Noto Sans PBF Bundled
-            </span>
-            <span className="rounded-lg bg-slate-100 px-2.5 py-1">
-              Extra District Packs: {coverageStats.downloadedDistricts}/{coverageStats.totalDistricts}
+            <span className="rounded-md bg-[#F7F8FA] border border-slate-200 px-2.5 py-1">
+              District Packs: {coverageStats.downloadedDistricts}/{coverageStats.totalDistricts}
             </span>
           </div>
 
           {qualityReport && (
-            <div className="rounded-xl bg-amber-50 border border-amber-200 p-2.5 space-y-1">
-              <div className="flex items-center gap-1.5 font-black text-amber-950">
+            <div className="rounded-xl bg-[#F7F8FA] border border-slate-200 p-3 space-y-1">
+              <div className="flex items-center gap-1.5 font-semibold text-[#17212B]">
                 <AlertTriangle className="w-3.5 h-3.5 text-[#D97706]" />
-                <span>Identified Coverage Gaps (Honest OSM Audit):</span>
+                <span>Identified Coverage Gaps (OpenStreetMap Audit):</span>
               </div>
-              <ul className="list-disc pl-4 text-slate-700 space-y-0.5">
+              <ul className="list-disc pl-4 text-[#64748B] space-y-0.5">
                 {qualityReport.known_gaps.map((g) => (
                   <li key={g}>{g}</li>
                 ))}
@@ -862,25 +934,27 @@ export function OfflineDownloadsPage({
         </section>
       )}
 
-      {/* OPTIONAL REGIONAL DIVISION PACKAGES */}
+      {/* Division Packages */}
       <section className="space-y-3">
-        <h2 className="text-sm font-black uppercase tracking-wider text-slate-700">
-          Division &amp; Base Packages (Jammu &amp; Kashmir)
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+          Jammu &amp; Kashmir Division Packages
         </h2>
-        {divisionRegions.map((r) => renderRegionCard(r))}
-        {overviewRegion && renderRegionCard(overviewRegion)}
+        <div className="space-y-3">
+          {divisionRegions.map((r) => renderRegionCard(r))}
+          {overviewRegion && renderRegionCard(overviewRegion)}
+        </div>
       </section>
 
-      {/* OPTIONAL 20 INDIVIDUAL DISTRICT PACKAGES */}
+      {/* Individual Districts (20 Districts) */}
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => setShowDistricts(!showDistricts)}
-            className="inline-flex items-center gap-2 text-sm font-black uppercase tracking-wider text-[#0F172A] hover:text-[#D97706]"
+            className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#142A43] hover:text-[#D97706]"
           >
             {showDistricts ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-            <span>Individual District Packs (20 Districts — Optional Zoom Detail)</span>
+            <span>Individual District Packages (20 Districts)</span>
           </button>
 
           {showDistricts && (
@@ -890,10 +964,10 @@ export function OfflineDownloadsPage({
                   key={div}
                   type="button"
                   onClick={() => setDistrictDivisionFilter(div)}
-                  className={`rounded-xl px-2.5 py-1 text-xs font-black capitalize border ${
+                  className={`rounded-full px-3 py-1 text-xs font-medium capitalize border ${
                     districtDivisionFilter === div
-                      ? 'bg-[#0F172A] text-amber-300 border-[#0F172A]'
-                      : 'bg-white text-slate-700 border-slate-300'
+                      ? 'bg-[#142A43] text-white border-[#142A43]'
+                      : 'bg-white text-[#64748B] border-slate-200'
                   }`}
                 >
                   {div === 'all' ? 'All (20)' : `${div} Division`}
@@ -908,15 +982,15 @@ export function OfflineDownloadsPage({
         )}
       </section>
 
-      {/* OPTIONAL SEPARATE TERRITORY: LADAKH UT */}
+      {/* Optional Separate UT: Ladakh */}
       {optionalUtRegions.length > 0 && (
-        <section className="space-y-2.5 pt-2 border-t-2 border-slate-200">
+        <section className="space-y-2.5 pt-3 border-t border-slate-200">
           <div>
-            <h2 className="text-sm font-black uppercase tracking-wider text-slate-600">
-              Optional Neighboring Union Territory (Separate from J&amp;K)
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+              Optional Neighboring Union Territory (Ladakh)
             </h2>
-            <p className="text-xs text-slate-500 font-medium">
-              Ladakh UT (Leh &amp; Kargil) is maintained as a separate optional archive and is never substituted for Jammu &amp; Kashmir.
+            <p className="text-xs text-[#64748B] mt-0.5">
+              Maintained separately from Jammu &amp; Kashmir UT.
             </p>
           </div>
           {optionalUtRegions.map((r) => renderRegionCard(r))}
