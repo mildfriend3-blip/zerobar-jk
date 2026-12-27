@@ -27,10 +27,15 @@ import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SpeakButton } from '../components/SpeakButton';
-import type { GnssStatus } from '../gps/useGnss';
+import {
+  GNSS_STATUS_LABELS,
+  type AccuracyTierLabel,
+  type GnssStatus,
+} from '../gps/locationService';
 import { buildMapStyleForRegion, registerOfflinePmtilesProtocol } from '../maps/localPmtilesProtocol';
 import { haversineMeters } from '../navigation/astarEngine';
 import { calculateOfflineRoute } from '../navigation/routeClient';
+import { findNearestLandmarkDetails } from '../services/homeConnectService';
 import type {
   GnssFix,
   HospitalRecord,
@@ -54,6 +59,8 @@ interface MapsPageProps {
   isEffectiveOffline: boolean;
   gnssFix: GnssFix | null;
   gnssStatus: GnssStatus;
+  gnssStatusLabel?: string;
+  gnssAccuracyTier?: AccuracyTierLabel | null;
   gnssError: string | null;
   language: LanguageCode;
   easyMode: boolean;
@@ -157,6 +164,8 @@ export function MapsPage({
   isEffectiveOffline,
   gnssFix,
   gnssStatus,
+  gnssStatusLabel,
+  gnssAccuracyTier,
   gnssError,
   language,
   easyMode,
@@ -545,26 +554,47 @@ export function MapsPage({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !mapReady || !gnssFix) return;
+    if (!map || !mapReady) return;
 
     const accSrc = map.getSource('gnss-accuracy') as maplibregl.GeoJSONSource | undefined;
-    accSrc?.setData(buildAccuracyCircleGeoJson(gnssFix.lat, gnssFix.lng, Math.max(15, gnssFix.accuracy)));
+
+    if (!gnssFix) {
+      accSrc?.setData({ type: 'FeatureCollection', features: [] });
+      userMarkerRef.current?.remove();
+      userMarkerRef.current = null;
+      return;
+    }
+
+    // Use actual reported device accuracy radius without inflating or shrinking it
+    accSrc?.setData(buildAccuracyCircleGeoJson(gnssFix.lat, gnssFix.lng, Math.max(1, gnssFix.accuracy)));
+
+    const isDegraded = gnssStatus === 'stale' || gnssStatus === 'low_accuracy';
+    if (map.getLayer('gnss-accuracy-fill')) {
+      map.setPaintProperty('gnss-accuracy-fill', 'fill-color', isDegraded ? '#D97706' : '#2563EB');
+    }
+    if (map.getLayer('gnss-accuracy-ring')) {
+      map.setPaintProperty('gnss-accuracy-ring', 'line-color', isDegraded ? '#D97706' : '#2563EB');
+    }
+
+    const markerColorClass = isDegraded
+      ? 'w-4 h-4 rounded-full bg-amber-600 border-[3px] border-white shadow-md ring-4 ring-amber-500/25'
+      : 'w-4 h-4 rounded-full bg-blue-600 border-[3px] border-white shadow-md ring-4 ring-blue-500/25';
 
     if (!userMarkerRef.current) {
       const el = document.createElement('div');
-      el.className =
-        'w-4 h-4 rounded-full bg-blue-600 border-[3px] border-white shadow-md ring-4 ring-blue-500/25';
+      el.className = markerColorClass;
       userMarkerRef.current = new maplibregl.Marker({ element: el })
         .setLngLat([gnssFix.lng, gnssFix.lat])
         .addTo(map);
     } else {
+      userMarkerRef.current.getElement().className = markerColorClass;
       userMarkerRef.current.setLngLat([gnssFix.lng, gnssFix.lat]);
     }
 
     if (followUser) {
       map.easeTo({ center: [gnssFix.lng, gnssFix.lat], zoom: Math.max(map.getZoom(), 15) });
     }
-  }, [gnssFix, mapReady, followUser]);
+  }, [gnssFix, gnssStatus, mapReady, followUser]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -602,12 +632,22 @@ export function MapsPage({
       },
       mode: 'vehicle' | 'pedestrian'
     ) => {
+      if (!target.origin && !gnssFix) {
+        onRequestGnss();
+        setActiveRoute(null);
+        setNavTarget(target);
+        setNavError(
+          'Live device GNSS position unavailable. Enable Device Location and tap Locate to calculate route from your position.'
+        );
+        return;
+      }
+
       setNavTarget(target);
       setNavError(null);
       setRoutingBusy(true);
 
-      const startLat = target.origin?.lat ?? gnssFix?.lat ?? 32.7069;
-      const startLng = target.origin?.lng ?? gnssFix?.lng ?? 74.8808;
+      const startLat = target.origin?.lat ?? gnssFix!.lat;
+      const startLng = target.origin?.lng ?? gnssFix!.lng;
 
       try {
         const result = await calculateOfflineRoute({
@@ -633,7 +673,7 @@ export function MapsPage({
         setRoutingBusy(false);
       }
     },
-    [gnssFix, isEffectiveOffline]
+    [gnssFix, isEffectiveOffline, onRequestGnss]
   );
 
   useEffect(() => {
@@ -1246,9 +1286,23 @@ export function MapsPage({
           {navError && (
             <div className="rounded-2xl bg-red-50 border border-red-200 p-3 text-xs font-medium text-[#DC4545] flex items-center justify-between gap-2">
               <span>{navError}</span>
-              <button type="button" onClick={onGoToDownloads} className="underline font-semibold">
-                Offline Maps
-              </button>
+              {!gnssFix ? (
+                <button
+                  type="button"
+                  onClick={onRequestGnss}
+                  className="underline font-semibold shrink-0"
+                >
+                  Locate
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onGoToDownloads}
+                  className="underline font-semibold shrink-0"
+                >
+                  Offline Maps
+                </button>
+              )}
             </div>
           )}
           {selectedSheetContent}
@@ -1423,12 +1477,12 @@ export function MapsPage({
               } absolute left-3 bottom-3 right-14 sm:right-auto z-10 max-w-md rounded-xl bg-white/95 backdrop-blur border border-slate-200 px-3 py-2 text-[11px] text-[#17212B] shadow-sm space-y-0.5`}
             >
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5">
-                <span className="font-semibold tabular-nums">
+                <span className="font-semibold tabular-nums" data-testid="map-gnss-readout">
                   {gnssFix
-                    ? `${gnssFix.lat.toFixed(4)}, ${gnssFix.lng.toFixed(4)} (±${Math.round(gnssFix.accuracy)}m)`
-                    : gnssStatus === 'denied' || gnssStatus === 'unavailable'
-                      ? gnssError || 'GNSS unavailable'
-                      : 'Tap Locate for GNSS'}
+                    ? `${gnssFix.lat.toFixed(5)}, ${gnssFix.lng.toFixed(5)} • ±${Math.round(gnssFix.accuracy)}m${gnssAccuracyTier ? ` (${gnssAccuracyTier})` : ''}`
+                    : gnssStatus === 'searching' || gnssStatus === 'initialising'
+                      ? 'Searching for GNSS fix...'
+                      : gnssError || GNSS_STATUS_LABELS[gnssStatus]}
                 </span>
                 <span className="inline-flex items-center gap-1 font-semibold text-[#16845B]">
                   <span
@@ -1439,11 +1493,19 @@ export function MapsPage({
                   {mapStatusLabel}
                 </span>
               </div>
-              {gnssFix && gnssFix.accuracy > 50 && (
-                <p className="text-[10px] text-[#D97706] font-medium">
-                  Approximate position (±{Math.round(gnssFix.accuracy)}m) — road snap disabled.
+              {gnssFix ? (
+                <p className="text-[10px] text-[#64748B]">
+                  <span className="font-semibold text-[#142A43]">
+                    {gnssStatusLabel ?? GNSS_STATUS_LABELS[gnssStatus]}
+                  </span>
+                  {(() => {
+                    const nearest = findNearestLandmarkDetails(gnssFix, pois, streets, hospitals, transitStops);
+                    return nearest.name
+                      ? ` • Near ${nearest.name} (${nearest.formattedDistance})`
+                      : '';
+                  })()}
                 </p>
-              )}
+              ) : null}
             </div>
 
             {/* Mobile In-Map Compact Bottom Sheet Overlay (Visible immediately inside viewport without scrolling) */}
@@ -1452,9 +1514,23 @@ export function MapsPage({
                 {navError && (
                   <div className="rounded-2xl bg-red-50 border border-red-200 p-3 text-xs font-medium text-[#DC4545] flex items-center justify-between gap-2 mb-2">
                     <span>{navError}</span>
-                    <button type="button" onClick={onGoToDownloads} className="underline font-semibold">
-                      Download Pack
-                    </button>
+                    {!gnssFix ? (
+                      <button
+                        type="button"
+                        onClick={onRequestGnss}
+                        className="underline font-semibold shrink-0"
+                      >
+                        Locate
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={onGoToDownloads}
+                        className="underline font-semibold shrink-0"
+                      >
+                        Download Pack
+                      </button>
+                    )}
                   </div>
                 )}
                 {navigationCardContent || selectedSheetContent}

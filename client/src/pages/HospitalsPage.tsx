@@ -1,6 +1,7 @@
 import {
   AlertCircle,
   Hospital,
+  Loader2,
   LocateFixed,
   Navigation,
   PhoneCall,
@@ -9,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { SpeakButton } from '../components/SpeakButton';
+import type { AccuracyTierLabel, GnssStatus } from '../gps/locationService';
 import { haversineMeters } from '../navigation/astarEngine';
 import type { GnssFix, HospitalRecord, LanguageCode, PoiRecord } from '../types';
 
@@ -16,6 +18,10 @@ interface HospitalsPageProps {
   hospitals: HospitalRecord[];
   pois: PoiRecord[];
   gnssFix: GnssFix | null;
+  gnssStatus?: GnssStatus;
+  gnssStatusLabel?: string;
+  gnssAccuracyTier?: AccuracyTierLabel | null;
+  gnssError?: string | null;
   language: LanguageCode;
   easyMode: boolean;
   onRequestGnss: () => void;
@@ -46,6 +52,10 @@ export function HospitalsPage({
   hospitals,
   pois,
   gnssFix,
+  gnssStatus,
+  gnssStatusLabel,
+  gnssAccuracyTier,
+  gnssError,
   language,
   easyMode,
   onRequestGnss,
@@ -115,8 +125,10 @@ export function HospitalsPage({
           </h1>
           <p className="text-sm text-[#64748B] mt-0.5">
             {gnssFix
-              ? `Distances sorted from GNSS position (${gnssFix.lat.toFixed(4)}, ${gnssFix.lng.toFixed(4)} • ±${gnssFix.accuracy}m)`
-              : 'Sorted from central Jammu reference. Tap Locate for your live GNSS distance.'}
+              ? `${gnssStatus === 'stale' ? 'Last known (STALE)' : 'GNSS position'}: ${gnssFix.lat.toFixed(5)}, ${gnssFix.lng.toFixed(5)} (±${Math.round(gnssFix.accuracy)}m${gnssAccuracyTier ? ` • ${gnssAccuracyTier}` : ''})`
+              : gnssError ||
+                gnssStatusLabel ||
+                'Sorted from central Jammu reference. Tap Locate Me for device distance.'}
           </p>
         </div>
         <SpeakButton
@@ -149,10 +161,21 @@ export function HospitalsPage({
           <button
             type="button"
             onClick={onRequestGnss}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#F7F8FA] hover:bg-slate-100 border border-slate-200 px-3 py-2 text-xs font-semibold text-[#142A43]"
+            disabled={gnssStatus === 'searching' || gnssStatus === 'initialising'}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#F7F8FA] hover:bg-slate-100 disabled:opacity-60 border border-slate-200 px-3 py-2 text-xs font-semibold text-[#142A43]"
           >
-            <LocateFixed className="w-3.5 h-3.5" />
-            <span>{gnssFix ? 'Refresh GNSS' : 'Locate Me'}</span>
+            {gnssStatus === 'searching' || gnssStatus === 'initialising' ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <LocateFixed className="w-3.5 h-3.5" />
+            )}
+            <span>
+              {gnssStatus === 'searching' || gnssStatus === 'initialising'
+                ? 'Searching...'
+                : gnssFix
+                  ? 'Refresh GNSS'
+                  : 'Locate Me'}
+            </span>
           </button>
 
           <button

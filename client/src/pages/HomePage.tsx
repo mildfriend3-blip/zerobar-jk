@@ -8,6 +8,7 @@ import {
   HelpCircle,
   Hospital,
   LocateFixed,
+  Loader2,
   Map as MapIcon,
   MessageSquareQuote,
   Search,
@@ -17,7 +18,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { SpeakButton } from '../components/SpeakButton';
-import type { GnssStatus } from '../gps/useGnss';
+import type { AccuracyTierLabel, GnssStatus } from '../gps/locationService';
 import type { GnssFix, LanguageCode, TabId } from '../types';
 import { localOfflineAssistant } from '../utils/i18n';
 
@@ -31,6 +32,9 @@ interface HomePageProps {
   stopsCount: number;
   gnssFix: GnssFix | null;
   gnssStatus: GnssStatus;
+  gnssStatusLabel?: string;
+  gnssAccuracyTier?: AccuracyTierLabel | null;
+  gnssError?: string | null;
   onRequestGnss: () => void;
   onNavigate: (tab: TabId) => void;
 }
@@ -45,6 +49,9 @@ export function HomePage({
   stopsCount,
   gnssFix,
   gnssStatus,
+  gnssStatusLabel,
+  gnssAccuracyTier,
+  gnssError,
   onRequestGnss,
   onNavigate,
 }: HomePageProps) {
@@ -119,15 +126,15 @@ export function HomePage({
             <div className="min-w-0">
               <p className="text-[11px] font-medium text-[#64748B]">
                 {gnssFix
-                  ? `GNSS Location • ±${gnssFix.accuracy}m`
-                  : gnssStatus === 'denied'
-                    ? 'Location permission needed'
-                    : 'Current GNSS Location'}
+                  ? `GNSS • ±${Math.round(gnssFix.accuracy)}m${gnssAccuracyTier ? ` (${gnssAccuracyTier})` : ''}`
+                  : gnssStatusLabel || 'Current GNSS Location'}
               </p>
               <p className="text-xs sm:text-sm font-semibold text-[#17212B] tabular-nums truncate">
                 {gnssFix
-                  ? `${gnssFix.lat.toFixed(4)}° N, ${gnssFix.lng.toFixed(4)}° E`
-                  : 'Tap Locate to detect coordinates'}
+                  ? `${gnssFix.lat.toFixed(5)}° N, ${gnssFix.lng.toFixed(5)}° E`
+                  : gnssStatus === 'searching' || gnssStatus === 'initialising'
+                    ? 'Waiting for device GNSS fix...'
+                    : gnssError || 'Tap Locate to get device coordinates'}
               </p>
             </div>
           </div>
@@ -136,9 +143,19 @@ export function HomePage({
             <button
               type="button"
               onClick={onRequestGnss}
-              className="rounded-xl border border-slate-200 bg-[#F7F8FA] hover:bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-[#142A43] transition-colors"
+              disabled={gnssStatus === 'searching' || gnssStatus === 'initialising'}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-[#F7F8FA] hover:bg-slate-100 disabled:opacity-60 px-2.5 py-1.5 text-xs font-semibold text-[#142A43] transition-colors"
             >
-              {gnssFix ? 'Refresh' : 'Locate'}
+              {(gnssStatus === 'searching' || gnssStatus === 'initialising') && (
+                <Loader2 className="w-3 h-3 animate-spin" />
+              )}
+              <span>
+                {gnssStatus === 'searching' || gnssStatus === 'initialising'
+                  ? 'Searching...'
+                  : gnssFix
+                    ? 'Refresh'
+                    : 'Locate'}
+              </span>
             </button>
             <button
               type="button"

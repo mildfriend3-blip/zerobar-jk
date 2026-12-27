@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Copy,
   EyeOff,
+  Loader2,
   LocateFixed,
   MapPin,
   MessageSquare,
@@ -21,6 +22,11 @@ import { QRCodeSVG } from 'qrcode.react';
 import { useMemo, useState } from 'react';
 import { SpeakButton } from '../components/SpeakButton';
 import {
+  GNSS_STATUS_LABELS,
+  type AccuracyTierLabel,
+  type GnssStatus,
+} from '../gps/locationService';
+import {
   MAX_TRUSTED_CONTACTS,
   buildHomeConnectQrPayload,
   buildSafetyMessageText,
@@ -28,6 +34,7 @@ import {
   buildWhatsAppHref,
   deleteOutboxMessage,
   deleteTrustedContact,
+  findNearestLandmarkDetails,
   findNearestLandmarkName,
   saveMessageToOutbox,
   saveTrustedContact,
@@ -37,12 +44,14 @@ import {
 import type {
   GnssFix,
   HomeConnectMessage,
+  HospitalRecord,
   LanguageCode,
   PoiRecord,
   QrPrivacySettings,
   SafetyMessageType,
   SosProfile,
   StreetRecord,
+  TransitStopRecord,
   TrustedContact,
 } from '../types';
 
@@ -52,7 +61,13 @@ interface HomeConnectPageProps {
   sosProfile: SosProfile;
   pois: PoiRecord[];
   streets: StreetRecord[];
+  hospitals?: HospitalRecord[];
+  transitStops?: TransitStopRecord[];
   gnssFix: GnssFix | null;
+  gnssStatus?: GnssStatus;
+  gnssStatusLabel?: string;
+  gnssAccuracyTier?: AccuracyTierLabel | null;
+  gnssError?: string | null;
   isEffectiveOffline: boolean;
   language: LanguageCode;
   easyMode: boolean;
@@ -66,7 +81,13 @@ export function HomeConnectPage({
   sosProfile,
   pois,
   streets,
+  hospitals = [],
+  transitStops = [],
   gnssFix,
+  gnssStatus = 'gps_unavailable',
+  gnssStatusLabel,
+  gnssAccuracyTier,
+  gnssError,
   isEffectiveOffline,
   language,
   easyMode,
@@ -100,10 +121,31 @@ export function HomeConnectPage({
     [contacts]
   );
 
-  const nearestLandmark = useMemo(
-    () => findNearestLandmarkName(gnssFix, pois, streets),
-    [gnssFix, pois, streets]
+  const nearestLandmarkInfo = useMemo(
+    () => findNearestLandmarkDetails(gnssFix, pois, streets, hospitals, transitStops),
+    [gnssFix, pois, streets, hospitals, transitStops]
   );
+
+  const nearestLandmark = useMemo(
+    () => findNearestLandmarkName(gnssFix, pois, streets, hospitals, transitStops),
+    [gnssFix, pois, streets, hospitals, transitStops]
+  );
+
+  const effectiveStatusLabel = gnssStatusLabel ?? GNSS_STATUS_LABELS[gnssStatus];
+  const isLocating = gnssStatus === 'searching' || gnssStatus === 'initialising';
+  const showFixCoords =
+    Boolean(gnssFix) &&
+    gnssStatus !== 'permission_denied' &&
+    gnssStatus !== 'location_services_off';
+
+  const statusPillClass =
+    gnssStatus === 'live' || gnssStatus === 'offline_gps_active'
+      ? 'bg-emerald-50 text-[#16845B] border-emerald-200'
+      : gnssStatus === 'permission_denied' || gnssStatus === 'location_services_off'
+        ? 'bg-red-50 text-[#DC4545] border-red-200'
+        : gnssStatus === 'low_accuracy' || gnssStatus === 'stale' || gnssStatus === 'searching'
+          ? 'bg-amber-50 text-amber-900 border-amber-200'
+          : 'bg-slate-100 text-[#64748B] border-slate-200';
 
   const waitingMessages = useMemo(
     () => outbox.filter((m) => m.status === 'waiting_for_network'),
@@ -256,7 +298,7 @@ export function HomeConnectPage({
         data-testid="safety-telemetry-card"
         className="rounded-2xl bg-white border border-slate-200 p-4 shadow-[0_1px_3px_rgba(23,33,43,0.05)] grid grid-cols-1 md:grid-cols-2 gap-4"
       >
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
               Current GNSS Location
@@ -264,24 +306,61 @@ export function HomeConnectPage({
             <button
               type="button"
               onClick={onRequestGnss}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#F7F8FA] hover:bg-slate-100 border border-slate-200 px-2.5 py-1 text-xs font-semibold text-[#142A43]"
+              disabled={isLocating}
+              data-testid="hc-locate-btn"
+              className="inline-flex items-center gap-1 rounded-lg bg-[#F7F8FA] hover:bg-slate-100 disabled:opacity-60 border border-slate-200 px-2.5 py-1 text-xs font-semibold text-[#142A43]"
             >
-              <LocateFixed className="w-3.5 h-3.5" />
-              <span>Locate</span>
+              {isLocating ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <LocateFixed className="w-3.5 h-3.5" />
+              )}
+              <span>{isLocating ? 'Searching...' : 'Locate'}</span>
             </button>
           </div>
-          {gnssFix ? (
-            <>
+
+          <div
+            data-testid="gnss-status-badge"
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${statusPillClass}`}
+          >
+            <span>Status: {effectiveStatusLabel}</span>
+          </div>
+
+          {showFixCoords && gnssFix ? (
+            <div className="space-y-0.5 pt-0.5" data-testid="gnss-coordinates-readout">
               <p className="text-sm font-semibold text-[#17212B] tabular-nums">
-                {gnssFix.lat.toFixed(5)}, {gnssFix.lng.toFixed(5)} (±{gnssFix.accuracy}m)
+                {gnssFix.lat.toFixed(6)}, {gnssFix.lng.toFixed(6)}
+              </p>
+              <p className="text-xs font-medium text-[#17212B] tabular-nums">
+                Accuracy: ±{Number(gnssFix.accuracy.toFixed(1))} metres
+                {gnssAccuracyTier ? ` • ${gnssAccuracyTier}` : ''}
+                {gnssFix.altitude !== null && gnssFix.altitude !== undefined
+                  ? ` • Alt ${Math.round(gnssFix.altitude)}m`
+                  : ''}
+                {gnssFix.heading !== null ? ` • Hdg ${gnssFix.heading}°` : ''}
               </p>
               <p className="text-xs text-[#64748B]">
-                Near: {nearestLandmark} • Updated {new Date(gnssFix.timestamp).toLocaleTimeString()}
+                Nearest known landmark:{' '}
+                <strong className="font-semibold text-[#17212B]">
+                  {nearestLandmarkInfo.name ?? 'No local POI downloaded'}
+                </strong>
               </p>
-            </>
+              <p className="text-xs text-[#64748B]">
+                Distance:{' '}
+                <strong className="font-semibold text-[#17212B] tabular-nums">
+                  {nearestLandmarkInfo.formattedDistance
+                    ? `${nearestLandmarkInfo.formattedDistance}${nearestLandmarkInfo.outsideLocalDataset ? ' (outside Jammu dataset)' : ''}`
+                    : 'Not calculated'}
+                </strong>{' '}
+                • Updated {new Date(gnssFix.timestamp).toLocaleTimeString()}
+              </p>
+            </div>
           ) : (
-            <p className="text-sm font-medium text-[#64748B]">
-              GPS LOCATION UNAVAILABLE — Tap Locate outdoors to include live coordinates.
+            <p className="text-xs sm:text-sm font-medium text-[#64748B] pt-0.5" data-testid="gnss-error-readout">
+              {isLocating
+                ? 'SEARCHING — Waiting for fresh GNSS / OS location fix (up to 60s)...'
+                : gnssError ||
+                  'No fresh device position available. Enable Location Services and tap Locate outdoors.'}
             </p>
           )}
         </div>

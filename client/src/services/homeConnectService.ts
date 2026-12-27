@@ -3,11 +3,13 @@ import { haversineMeters } from '../navigation/astarEngine';
 import type {
   GnssFix,
   HomeConnectMessage,
+  HospitalRecord,
   PoiRecord,
   QrPrivacySettings,
   SafetyMessageType,
   SosProfile,
   StreetRecord,
+  TransitStopRecord,
   TrustedContact,
 } from '../types';
 
@@ -81,35 +83,91 @@ export async function deleteTrustedContact(contactId: string): Promise<TrustedCo
   return listTrustedContacts();
 }
 
-export function findNearestLandmarkName(
+export interface NearestLandmarkResult {
+  name: string | null;
+  distanceMeters: number | null;
+  formattedDistance: string | null;
+  outsideLocalDataset: boolean;
+}
+
+export function findNearestLandmarkDetails(
   fix: GnssFix | null,
   pois: PoiRecord[],
-  streets: StreetRecord[]
-): string {
-  if (!fix) return 'GNSS position unavailable';
+  streets: StreetRecord[],
+  hospitals: HospitalRecord[] = [],
+  transitStops: TransitStopRecord[] = []
+): NearestLandmarkResult {
+  if (!fix || !Number.isFinite(fix.lat) || !Number.isFinite(fix.lng)) {
+    return {
+      name: null,
+      distanceMeters: null,
+      formattedDistance: null,
+      outsideLocalDataset: false,
+    };
+  }
 
   let bestName = '';
   let bestDist = Infinity;
 
-  for (const p of pois) {
-    const d = haversineMeters(fix.lat, fix.lng, p.latitude, p.longitude);
+  const checkCandidate = (name: string | null | undefined, lat: number, lng: number) => {
+    const trimmed = name?.trim();
+    if (!trimmed || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    const d = haversineMeters(fix.lat, fix.lng, lat, lng);
     if (d < bestDist) {
       bestDist = d;
-      bestName = p.name;
+      bestName = trimmed;
     }
+  };
+
+  for (const p of pois) {
+    checkCandidate(p.name, p.latitude, p.longitude);
+  }
+  for (const h of hospitals) {
+    checkCandidate(h.hospital_name, h.latitude, h.longitude);
+  }
+  for (const t of transitStops) {
+    checkCandidate(t.stop_name, t.latitude, t.longitude);
   }
   for (const s of streets) {
-    const d = haversineMeters(fix.lat, fix.lng, s.latitude, s.longitude);
-    if (d < bestDist) {
-      bestDist = d;
-      bestName = s.name;
-    }
+    checkCandidate(s.name, s.latitude, s.longitude);
   }
 
-  if (!bestName) return 'Jammu Region';
-  const distText =
-    bestDist < 1000 ? `${Math.round(bestDist)}m away` : `${(bestDist / 1000).toFixed(2)} km away`;
-  return `${bestName} (${distText})`;
+  if (!bestName || !Number.isFinite(bestDist)) {
+    return {
+      name: null,
+      distanceMeters: null,
+      formattedDistance: null,
+      outsideLocalDataset: false,
+    };
+  }
+
+  const outsideLocalDataset = bestDist > 50_000;
+  const formattedDistance =
+    bestDist < 1000
+      ? `${Math.round(bestDist)} m away`
+      : `${(bestDist / 1000).toFixed(2)} km away`;
+
+  return {
+    name: bestName,
+    distanceMeters: bestDist,
+    formattedDistance,
+    outsideLocalDataset,
+  };
+}
+
+export function findNearestLandmarkName(
+  fix: GnssFix | null,
+  pois: PoiRecord[],
+  streets: StreetRecord[],
+  hospitals: HospitalRecord[] = [],
+  transitStops: TransitStopRecord[] = []
+): string {
+  if (!fix) return 'GNSS position unavailable';
+  const res = findNearestLandmarkDetails(fix, pois, streets, hospitals, transitStops);
+  if (!res.name || !res.formattedDistance) {
+    return 'No local POI downloaded nearby';
+  }
+  return `${res.name} (${res.formattedDistance})`;
 }
 
 export function buildSafetyMessageText(params: {

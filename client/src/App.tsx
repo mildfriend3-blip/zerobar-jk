@@ -93,7 +93,7 @@ export function App() {
   const hasDownloadedMap = offlineRegions.some((r) => Boolean(r.downloaded && r.validated));
   const packValidated = hasDownloadedMap && routingValidated && pois.length > 0;
 
-  const gnss = useGnss(prefs.save_gps_history);
+  const gnss = useGnss(prefs.save_gps_history, isEffectiveOffline);
 
   const showToast = useCallback((message: string, tone: 'success' | 'offline' = 'success') => {
     setToast({ message, tone });
@@ -474,6 +474,9 @@ export function App() {
             stopsCount={transitStops.length}
             gnssFix={gnss.fix}
             gnssStatus={gnss.status}
+            gnssStatusLabel={gnss.statusLabel}
+            gnssAccuracyTier={gnss.accuracyTier}
+            gnssError={gnss.errorMessage}
             onRequestGnss={gnss.requestSingleFix}
             onNavigate={setActiveTab}
           />
@@ -490,6 +493,8 @@ export function App() {
             isEffectiveOffline={isEffectiveOffline}
             gnssFix={gnss.fix}
             gnssStatus={gnss.status}
+            gnssStatusLabel={gnss.statusLabel}
+            gnssAccuracyTier={gnss.accuracyTier}
             gnssError={gnss.errorMessage}
             language={prefs.language}
             easyMode={prefs.easy_mode}
@@ -547,7 +552,13 @@ export function App() {
             sosProfile={sosProfile}
             pois={pois}
             streets={streets}
+            hospitals={hospitals}
+            transitStops={transitStops}
             gnssFix={gnss.fix}
+            gnssStatus={gnss.status}
+            gnssStatusLabel={gnss.statusLabel}
+            gnssAccuracyTier={gnss.accuracyTier}
+            gnssError={gnss.errorMessage}
             isEffectiveOffline={isEffectiveOffline}
             language={prefs.language}
             easyMode={prefs.easy_mode}
@@ -561,6 +572,10 @@ export function App() {
             hospitals={hospitals}
             pois={pois}
             gnssFix={gnss.fix}
+            gnssStatus={gnss.status}
+            gnssStatusLabel={gnss.statusLabel}
+            gnssAccuracyTier={gnss.accuracyTier}
+            gnssError={gnss.errorMessage}
             language={prefs.language}
             easyMode={prefs.easy_mode}
             onRequestGnss={gnss.requestSingleFix}

@@ -277,6 +277,7 @@ export interface GnssFix {
   lat: number;
   lng: number;
   accuracy: number;
+  altitude?: number | null;
   heading: number | null;
   speed: number | null;
   timestamp: number;
