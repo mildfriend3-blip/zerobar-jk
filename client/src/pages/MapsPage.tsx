@@ -1205,8 +1205,8 @@ export function MapsPage({
   return (
     <div className="flex flex-col lg:flex-row gap-3 lg:h-[calc(100vh-148px)] lg:min-h-[580px]">
       {/* Desktop Left Sidebar + Mobile Top Controls */}
-      <div className="lg:w-[360px] xl:w-[390px] shrink-0 flex flex-col gap-3 lg:overflow-y-auto lg:pr-1">
-        <div className="rounded-2xl bg-white border border-slate-200 p-3 shadow-[0_1px_3px_rgba(23,33,43,0.05)] space-y-2.5">
+      <div className="lg:w-[360px] xl:w-[390px] shrink-0 flex flex-col gap-2.5 lg:overflow-y-auto lg:pr-1">
+        <div className="rounded-2xl bg-white border border-slate-200 p-2.5 sm:p-3 shadow-[0_1px_3px_rgba(23,33,43,0.05)] space-y-2">
           {searchPanelBlock}
 
           {!packValidated && (
@@ -1245,7 +1245,7 @@ export function MapsPage({
       {/* Main Map Canvas or List View */}
       <div className="flex-1 min-w-0 flex flex-col gap-3 min-h-0">
         {viewMode === 'map' ? (
-          <div className="relative rounded-2xl overflow-hidden border border-slate-200 shadow-[0_2px_8px_rgba(23,33,43,0.08)] bg-[#F1EFE9] h-[54vh] min-h-[380px] lg:h-full">
+          <div className="relative rounded-2xl overflow-hidden border border-slate-200 shadow-[0_2px_8px_rgba(23,33,43,0.08)] bg-[#F1EFE9] h-[48vh] min-h-[340px] lg:h-full">
             <div ref={mapContainerRef} data-testid="maplibre-container" className="w-full h-full" />
 
             {/* Restrained White Floating Controls on Right */}
