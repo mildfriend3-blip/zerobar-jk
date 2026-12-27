@@ -18,6 +18,7 @@ export interface TransitRouteRecord {
   boarding_location_hi: string;
   audio_script_hi: string;
   transfer_note: string;
+  bidirectional?: boolean;
   source: string;
   verification_status: 'officially_verified' | 'osm_sourced' | 'community_reported' | 'unverified';
 }

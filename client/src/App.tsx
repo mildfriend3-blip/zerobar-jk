@@ -13,6 +13,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { FlashcardModal } from './components/FlashcardModal';
 import { TopBar } from './components/TopBar';
 import { DEFAULT_PREFS, DEFAULT_SOS_PROFILE, db } from './database/offlineDb';
+import { JAMMU_CORE_TRANSIT_FALLBACK } from './data/seedBundle';
 import { useGnss } from './gps/useGnss';
 import { ChecklistPage } from './pages/ChecklistPage';
 import { ConnectivityPage } from './pages/ConnectivityPage';
@@ -57,7 +58,9 @@ export function App() {
   const [hospitals, setHospitals] = useState<HospitalRecord[]>([]);
   const [transitStops, setTransitStops] = useState<TransitStopRecord[]>([]);
   const [streets, setStreets] = useState<StreetRecord[]>([]);
-  const [transitRoutes, setTransitRoutes] = useState<TransitRouteRecord[]>([]);
+  const [transitRoutes, setTransitRoutes] = useState<TransitRouteRecord[]>(
+    JAMMU_CORE_TRANSIT_FALLBACK
+  );
   const [hubs, setHubs] = useState<ConnectivityHub[]>([]);
   const [phrases, setPhrases] = useState<SurvivalPhrase[]>([]);
   const [helplines, setHelplines] = useState<Helpline[]>([]);
@@ -77,10 +80,13 @@ export function App() {
   const [syncing, setSyncing] = useState<boolean>(false);
   const [toast, setToast] = useState<{ message: string; tone: 'success' | 'offline' } | null>(null);
   const [flashcard, setFlashcard] = useState<FlashcardData | null>(null);
+  const [transitMapRouteShown, setTransitMapRouteShown] = useState<boolean>(false);
   const [pendingNavTarget, setPendingNavTarget] = useState<{
     name: string;
     lat: number;
     lng: number;
+    origin?: { name: string; lat: number; lng: number };
+    fromTransit?: boolean;
   } | null>(null);
 
   const isEffectiveOffline = isBrowserOffline || simulatedOffline;
@@ -137,7 +143,7 @@ export function App() {
     setHospitals(dHosp);
     setTransitStops(dStops);
     setStreets(dStreets);
-    setTransitRoutes(dRoutes);
+    setTransitRoutes(dRoutes.length > 0 ? dRoutes : JAMMU_CORE_TRANSIT_FALLBACK);
     setHubs(dHubs);
     setPhrases(dPhrases);
     setHelplines(dHelplines);
@@ -290,9 +296,32 @@ export function App() {
     );
   }
 
-  function handleNavigateToCoord(target: { name: string; lat: number; lng: number }) {
+  function handleNavigateToCoord(target: {
+    name: string;
+    lat: number;
+    lng: number;
+    origin?: { name: string; lat: number; lng: number };
+    fromTransit?: boolean;
+  }) {
+    setTransitMapRouteShown(Boolean(target.fromTransit));
     setPendingNavTarget(target);
     setActiveTab('maps');
+  }
+
+  function handleClearTransitMapRoute() {
+    setTransitMapRouteShown(false);
+    setPendingNavTarget((prev) => (prev?.fromTransit ? null : prev));
+  }
+
+  function handleUpdateTransitMapRoute(target: {
+    name: string;
+    lat: number;
+    lng: number;
+    origin: { name: string; lat: number; lng: number };
+    fromTransit: boolean;
+  }) {
+    setTransitMapRouteShown(true);
+    setPendingNavTarget(target);
   }
 
   // Section 13: Five primary navigation tabs (HOME | MAP | TRANSIT | CONNECT | SOS)
@@ -481,6 +510,9 @@ export function App() {
             onShowFlashcard={setFlashcard}
             onReportOvercharge={handleReportOvercharge}
             onNavigateToCoord={handleNavigateToCoord}
+            onClearMapRoute={handleClearTransitMapRoute}
+            hasActiveTransitMapRoute={transitMapRouteShown}
+            onUpdateTransitMapRoute={handleUpdateTransitMapRoute}
           />
         )}
 

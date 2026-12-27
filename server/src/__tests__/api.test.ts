@@ -118,4 +118,22 @@ describe('ZeroBar J&K GIS & Survival API', () => {
     expect(second.body.saved_count).toBe(0);
     expect(second.body.deduplicated_count).toBe(1);
   });
+
+  it('GET /api/transit/routes filters strictly by origin and dest without fabricating unmapped pairs', async () => {
+    const jtwKatra = await request(app).get('/api/transit/routes?origin=jammu_tawi&dest=katra');
+    expect(jtwKatra.status).toBe(200);
+    expect(jtwKatra.body.count).toBe(3);
+
+    const jtwJewel = await request(app).get('/api/transit/routes?origin=jammu_tawi&dest=jewel_chowk');
+    expect(jtwJewel.status).toBe(200);
+    expect(jtwJewel.body.count).toBe(2);
+
+    const airportJtw = await request(app).get('/api/transit/routes?origin=jammu_airport&dest=jammu_tawi');
+    expect(airportJtw.status).toBe(200);
+    expect(airportJtw.body.count).toBe(1);
+
+    const emptyPair = await request(app).get('/api/transit/routes?origin=bari_brahmana&dest=cu_jammu');
+    expect(emptyPair.status).toBe(200);
+    expect(emptyPair.body.count).toBe(0);
+  });
 });

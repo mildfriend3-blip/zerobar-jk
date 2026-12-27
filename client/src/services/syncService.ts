@@ -39,10 +39,10 @@ export async function ensureClientDefaultsSeeded(): Promise<void> {
   if ((await db.checklists.count()) === 0) {
     await db.checklists.bulkPut(CHECKLISTS_FALLBACK);
   }
-  if ((await db.transit_routes.count()) === 0) {
+  if ((await db.transit_routes.count()) < JAMMU_CORE_TRANSIT_FALLBACK.length) {
     await db.transit_routes.bulkPut(JAMMU_CORE_TRANSIT_FALLBACK);
   }
-  if ((await db.connectivity_hubs.count()) === 0) {
+  if ((await db.connectivity_hubs.count()) < CONNECTIVITY_FALLBACK.length) {
     await db.connectivity_hubs.bulkPut(CONNECTIVITY_FALLBACK);
   }
   const fallbackRegions = (offlineManifestFallback as unknown as { regions?: OfflineRegion[] }).regions ?? [];

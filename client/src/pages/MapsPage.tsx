@@ -57,7 +57,13 @@ interface MapsPageProps {
   gnssError: string | null;
   language: LanguageCode;
   easyMode: boolean;
-  pendingNavTarget: { name: string; lat: number; lng: number } | null;
+  pendingNavTarget: {
+    name: string;
+    lat: number;
+    lng: number;
+    origin?: { name: string; lat: number; lng: number };
+    fromTransit?: boolean;
+  } | null;
   onClearPendingNavTarget: () => void;
   onRequestGnss: () => void;
   onStartGnssWatch: () => void;
@@ -587,13 +593,21 @@ export function MapsPage({
   }, [activeRoute, mapReady]);
 
   const computeRouteTo = useCallback(
-    async (target: { name: string; lat: number; lng: number }, mode: 'vehicle' | 'pedestrian') => {
+    async (
+      target: {
+        name: string;
+        lat: number;
+        lng: number;
+        origin?: { name: string; lat: number; lng: number };
+      },
+      mode: 'vehicle' | 'pedestrian'
+    ) => {
       setNavTarget(target);
       setNavError(null);
       setRoutingBusy(true);
 
-      const startLat = gnssFix?.lat ?? 32.7069;
-      const startLng = gnssFix?.lng ?? 74.8808;
+      const startLat = target.origin?.lat ?? gnssFix?.lat ?? 32.7069;
+      const startLng = target.origin?.lng ?? gnssFix?.lng ?? 74.8808;
 
       try {
         const result = await calculateOfflineRoute({
