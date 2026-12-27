@@ -1,4 +1,5 @@
 import { db } from '../database/offlineDb';
+import { mapApiAssetToMirrorUrl, resolveOfflineDownloadUrl } from '../utils/offlineCdn';
 
 const OPFS_DIR_NAME = 'zerobar-offline-archives';
 
@@ -191,13 +192,23 @@ export async function downloadAndVerifyBinary(
     onProgress(loaded, expectedSizeBytes);
   }
 
+  const resolvedUrl = await resolveOfflineDownloadUrl(url);
+
   const headers: Record<string, string> = {};
   if (loaded > 0) {
     headers.Range = `bytes=${loaded}-`;
   }
 
-  const res = await fetch(url, { headers, signal, cache: 'no-store' });
-  if (!res.ok && res.status !== 206) {
+  let res = await fetch(resolvedUrl, { headers, signal, cache: 'no-store' });
+  const ct = (res.headers.get('content-type') || '').toLowerCase();
+  if ((!res.ok && res.status !== 206) || ct.includes('text/html')) {
+    const mirrorUrl = mapApiAssetToMirrorUrl(url);
+    if (mirrorUrl !== resolvedUrl) {
+      res = await fetch(mirrorUrl, { headers, signal, cache: 'no-store' });
+    }
+  }
+  const finalCt = (res.headers.get('content-type') || '').toLowerCase();
+  if ((!res.ok && res.status !== 206) || finalCt.includes('text/html')) {
     throw new Error(`Download failed (${res.status}) for ${url}`);
   }
 

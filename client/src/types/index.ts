@@ -347,7 +347,7 @@ export interface MapQualityReport {
       pois: number;
     }
   >;
-  priority_locality_hits: Record<string, number>;
+  priority_locality_hits?: Record<string, number>;
   known_gaps: string[];
 }
 

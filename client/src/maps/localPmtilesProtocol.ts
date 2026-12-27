@@ -3,6 +3,7 @@ import { PMTiles, Protocol, type RangeResponse, type Source } from 'pmtiles';
 import { db } from '../database/offlineDb';
 import { hasOfflineBinary, readOfflineBinaryBytes } from '../offline/opfsStorage';
 import type { OfflineRegion } from '../types';
+import { hasSameOriginBackend, mapApiAssetToMirrorUrl } from '../utils/offlineCdn';
 
 /**
  * Custom PMTiles Source backed by OPFS (or IndexedDB fallback) for zero-network offline map rendering.
@@ -263,11 +264,14 @@ async function resolveCompositeTile(
     if (bytes) return bytes;
   }
 
-  // 5. Online fallback to same-origin backend API (disabled in offline / Test Offline Mode)
+  // 5. Online fallback to same-origin backend API (or GitHub CDN mirror on static hosts like Vercel)
   if (compositeNetworkFallback) {
+    const hasBackend = await hasSameOriginBackend();
+    const toUrl = (p: string) => (hasBackend ? p : mapApiAssetToMirrorUrl(p));
+
     if (z <= 11) {
       const bytes = await tryGetTile(
-        getRemoteArchive('/api/offline/files/pmtiles/jk-overview.pmtiles'),
+        getRemoteArchive(toUrl('/api/offline/files/pmtiles/jk-overview.pmtiles')),
         z,
         x,
         y,
@@ -286,7 +290,7 @@ async function resolveCompositeTile(
       }
 
       for (const remoteUrl of orderedDivisions) {
-        const bytes = await tryGetTile(getRemoteArchive(remoteUrl), z, x, y, signal);
+        const bytes = await tryGetTile(getRemoteArchive(toUrl(remoteUrl)), z, x, y, signal);
         if (bytes) return bytes;
       }
     }
@@ -387,10 +391,12 @@ export async function buildMapStyleForRegion(
       },
     };
   } else if (allowNetworkFallback) {
+    const hasBackend = await hasSameOriginBackend();
+    const rawUrl = `/api/offline/files/pmtiles/${storageKey}`;
     style.sources = {
       jk: {
         type: 'vector',
-        url: `pmtiles:///api/offline/files/pmtiles/${storageKey}`,
+        url: `pmtiles://${hasBackend ? rawUrl : mapApiAssetToMirrorUrl(rawUrl)}`,
       },
     };
   } else {

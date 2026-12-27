@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SpeakButton } from '../components/SpeakButton';
+import mapQualityFallback from '../data/mapQualityFallback.json';
 import { db } from '../database/offlineDb';
 import { invalidatePmtilesArchive } from '../maps/localPmtilesProtocol';
 import { resetRoutingWorker } from '../navigation/routeClient';
@@ -69,7 +70,9 @@ export function OfflineDownloadsPage({
   } | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [partialRegions, setPartialRegions] = useState<Record<string, boolean>>({});
-  const [qualityReport, setQualityReport] = useState<MapQualityReport | null>(null);
+  const [qualityReport, setQualityReport] = useState<MapQualityReport | null>(
+    mapQualityFallback as unknown as MapQualityReport
+  );
   const [showQuality, setShowQuality] = useState(true);
   const [showDistricts, setShowDistricts] = useState(false);
   const [districtDivisionFilter, setDistrictDivisionFilter] = useState<'all' | 'jammu' | 'kashmir'>('all');
@@ -86,7 +89,10 @@ export function OfflineDownloadsPage({
     }
     if (!isEffectiveOffline) {
       fetch('/api/quality-report')
-        .then((r) => (r.ok ? r.json() : null))
+        .then(async (r) => {
+          const ct = (r.headers.get('content-type') || '').toLowerCase();
+          return r.ok && ct.includes('application/json') ? r.json() : null;
+        })
         .then((rep) => {
           if (rep) {
             setQualityReport(rep);

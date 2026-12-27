@@ -1,0 +1,10 @@
+{
+  "buildCommand": "npm --prefix client install && npm --prefix client run build",
+  "outputDirectory": "client/dist",
+  "rewrites": [
+    {
+      "source": "/((?!assets/|maps/|glyphs/|styles/|manifest\\.webmanifest|sw\\.js|workbox-.*|offline\\.html|favicon\\.svg|.*\\.png).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

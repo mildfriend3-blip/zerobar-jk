@@ -1,4 +1,5 @@
 import { DEFAULT_PREFS, DEFAULT_SOS_PROFILE, db } from '../database/offlineDb';
+import offlineManifestFallback from '../data/offlineManifestFallback.json';
 import {
   CHECKLISTS_FALLBACK,
   CONNECTIVITY_FALLBACK,
@@ -6,6 +7,7 @@ import {
   JAMMU_CORE_TRANSIT_FALLBACK,
   PHRASES_FALLBACK,
 } from '../data/seedBundle';
+import { mapApiAssetToMirrorUrl } from '../utils/offlineCdn';
 import type {
   ChecklistItem,
   ConnectivityHub,
@@ -43,6 +45,31 @@ export async function ensureClientDefaultsSeeded(): Promise<void> {
   if ((await db.connectivity_hubs.count()) === 0) {
     await db.connectivity_hubs.bulkPut(CONNECTIVITY_FALLBACK);
   }
+  const fallbackRegions = (offlineManifestFallback as unknown as { regions?: OfflineRegion[] }).regions ?? [];
+  if ((await db.offline_regions.count()) === 0 && fallbackRegions.length > 0) {
+    await db.offline_regions.bulkPut(
+      fallbackRegions.map((reg) => ({
+        ...reg,
+        downloaded: false,
+        validated: false,
+      }))
+    );
+  }
+}
+
+async function fetchJsonSafe<T>(url: string, signal: AbortSignal): Promise<T | null> {
+  try {
+    const res = await fetch(url, { signal });
+    const ct = (res.headers.get('content-type') || '').toLowerCase();
+    if (!res.ok || !ct.includes('application/json') && !url.endsWith('.json')) {
+      return null;
+    }
+    const text = await res.text();
+    if (text.trimStart().startsWith('<')) return null;
+    return JSON.parse(text) as T;
+  } catch {
+    return null;
+  }
 }
 
 export async function syncBootstrapFromServer(): Promise<{
@@ -53,11 +80,7 @@ export async function syncBootstrapFromServer(): Promise<{
   const timer = setTimeout(() => controller.abort(), 20000);
 
   try {
-    const res = await fetch('/api/bootstrap', { signal: controller.signal });
-    clearTimeout(timer);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-
-    const data = (await res.json()) as {
+    let data: {
       version: string;
       pois: PoiRecord[];
       hospitals: HospitalRecord[];
@@ -71,7 +94,46 @@ export async function syncBootstrapFromServer(): Promise<{
       checklists: ChecklistItem[];
       offline_regions: OfflineRegion[];
       crowd_reports: CrowdReport[];
-    };
+    } | null = null;
+
+    try {
+      const res = await fetch('/api/bootstrap', { signal: controller.signal });
+      const ct = (res.headers.get('content-type') || '').toLowerCase();
+      if (res.ok && ct.includes('application/json')) {
+        data = await res.json();
+      }
+    } catch {
+      data = null;
+    }
+
+    // Vercel / static-host fallback: hydrate directly from bundled manifest + CORS-enabled GitHub JSON extracts
+    if (!data) {
+      const [mPois, mHosp, mStops, mStreets] = await Promise.all([
+        fetchJsonSafe<PoiRecord[]>(mapApiAssetToMirrorUrl('/api/osm/validated-pois.json'), controller.signal),
+        fetchJsonSafe<HospitalRecord[]>(mapApiAssetToMirrorUrl('/api/osm/validated-hospitals.json'), controller.signal),
+        fetchJsonSafe<TransitStopRecord[]>(mapApiAssetToMirrorUrl('/api/osm/validated-transit-stops.json'), controller.signal),
+        fetchJsonSafe<StreetRecord[]>(mapApiAssetToMirrorUrl('/api/osm/validated-streets.json'), controller.signal),
+      ]);
+      const manifest = offlineManifestFallback as unknown as {
+        dataset_version?: string;
+        regions?: OfflineRegion[];
+      };
+      data = {
+        version: manifest.dataset_version || '3.0.0',
+        pois: mPois ?? [],
+        hospitals: mHosp ?? [],
+        transit_stops: mStops ?? [],
+        streets: mStreets ?? [],
+        transit_routes: JAMMU_CORE_TRANSIT_FALLBACK,
+        connectivity_hubs: CONNECTIVITY_FALLBACK,
+        survival_phrases: PHRASES_FALLBACK,
+        helplines: HELPLINES_FALLBACK,
+        checklists: CHECKLISTS_FALLBACK,
+        offline_regions: manifest.regions ?? [],
+        crowd_reports: [],
+      };
+    }
+    clearTimeout(timer);
 
     await db.transaction(
       'rw',

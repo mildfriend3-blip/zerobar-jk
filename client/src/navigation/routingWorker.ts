@@ -1,4 +1,5 @@
 import { readOfflineBinaryFull } from '../offline/opfsStorage';
+import { mapApiAssetToMirrorUrl } from '../utils/offlineCdn';
 import { OfflineRouter } from './astarEngine';
 
 let routerInstance: OfflineRouter | null = null;
@@ -22,7 +23,14 @@ async function ensureRouterLoaded(graphUrl?: string): Promise<OfflineRouter> {
 
   // 2. If online fallback URL allowed before offline pack download
   if (graphUrl) {
-    const res = await fetch(graphUrl);
+    let res = await fetch(graphUrl);
+    const ct = (res.headers.get('content-type') || '').toLowerCase();
+    if (!res.ok || ct.includes('text/html')) {
+      const mirrorUrl = mapApiAssetToMirrorUrl(graphUrl);
+      if (mirrorUrl !== graphUrl) {
+        res = await fetch(mirrorUrl);
+      }
+    }
     if (!res.ok) throw new Error('Offline routing graph not downloaded yet.');
     const gzBuf = await res.arrayBuffer();
     const rawBuf = await decompressGzip(gzBuf);
